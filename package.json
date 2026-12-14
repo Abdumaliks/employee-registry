@@ -17,7 +17,8 @@
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm --filter @employee-registry/shared build && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "infra:up": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis",
-    "infra:down": "docker compose -f docker-compose.yml -f docker-compose.dev.yml down"
+    "infra:down": "docker compose -f docker-compose.yml -f docker-compose.dev.yml down",
+    "docs:controls": "pnpm --filter @employee-registry/shared docs:controls && prettier --write docs/CONTROLS.md"
   },
   "devDependencies": {
     "prettier": "3.10.2",
