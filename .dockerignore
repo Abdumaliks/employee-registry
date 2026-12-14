@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/coverage
+**/.turbo
+**/*.tsbuildinfo
+.git
+.github
+.env
+.env.*
+PLAN.md
+PLAN.pdf
+_plan
+docs
+*.md

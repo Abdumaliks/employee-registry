@@ -1,0 +1,28 @@
+# Рабочие материалы — не часть сдаваемого проекта
+PLAN.md
+PLAN.pdf
+_plan/
+
+# Зависимости и сборка
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# Окружение и секреты
+.env
+.env.*
+!.env.example
+
+# Офлайн-пакет с образами
+*.tar
+*.tar.gz
+
+# Система и редакторы
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log

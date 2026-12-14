@@ -1,0 +1,41 @@
+{
+  "name": "@employee-registry/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "REST API кадровой программы (NestJS)",
+  "type": "module",
+  "scripts": {
+    "build": "nest build -p tsconfig.build.json",
+    "dev": "nest start --watch --preserveWatchOutput",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint --type-aware --deny-warnings src/ test/",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:cov": "vitest run --coverage",
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
+  },
+  "dependencies": {
+    "@employee-registry/shared": "workspace:*",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "12.0.15",
+    "@nestjs/schematics": "12.0.17",
+    "@nestjs/testing": "12.6.3",
+    "@types/express": "5.0.6",
+    "@types/node": "22.20.8",
+    "@types/supertest": "7.2.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "supertest": "7.3.2",
+    "typescript": "6.0.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

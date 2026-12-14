@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../.oxlintrc.json"],
+  "env": {
+    "node": true
+  },
+  "rules": {
+    "typescript/no-unsafe-class-instance-assignment": "off"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "employee-registry",
+  "private": true,
+  "description": "Кадровая программа: регистрация, поиск, просмотр и изменение анкет сотрудников",
+  "type": "module",
+  "packageManager": "pnpm@11.15.1",
+  "engines": {
+    "node": ">=22.18 <23 || >=24.11"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev": "pnpm -r --parallel dev",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm format:check && pnpm --filter @employee-registry/shared build && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "infra:up": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis",
+    "infra:down": "docker compose -f docker-compose.yml -f docker-compose.dev.yml down"
+  },
+  "devDependencies": {
+    "prettier": "3.10.2",
+    "typescript": "6.0.3"
+  }
+}

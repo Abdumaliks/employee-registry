@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Линтер, типы, тесты, сборка
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Установка зависимостей
+        run: pnpm install --frozen-lockfile
+
+      - name: Форматирование
+        run: pnpm format:check
+
+      # API и интерфейс импортируют собранный общий пакет: без него
+      # линтер с проверкой типов и tsc не видят его типы.
+      - name: Сборка общего пакета
+        run: pnpm --filter @employee-registry/shared build
+
+      - name: Линтер
+        run: pnpm lint
+
+      - name: Проверка типов
+        run: pnpm typecheck
+
+      - name: Модульные тесты
+        run: pnpm test
+
+      - name: Интеграционные тесты API
+        run: pnpm --filter @employee-registry/api test:e2e
+
+      - name: Сборка
+        run: pnpm build
+
+  docker:
+    name: Сборка Docker-образов и запуск
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Сборка и запуск всей системы
+        run: |
+          cp .env.example .env
+          docker compose up --build --detach --wait --wait-timeout 180
+
+      - name: Проверка доступности через nginx
+        run: |
+          curl --fail --silent --show-error http://localhost:8080/ >/dev/null
+          curl --fail --silent --show-error http://localhost:8080/api/v1/health/live
+
+      - name: Логи при ошибке
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Остановка
+        if: always()
+        run: docker compose down --volumes
+
+  secrets:
+    name: Поиск секретов в истории
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

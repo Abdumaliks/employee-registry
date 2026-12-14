@@ -1,0 +1,15 @@
+# Дополнение для локальной разработки: открывает PostgreSQL и Redis
+# только на localhost, чтобы API и тесты могли работать вне Docker.
+#   pnpm infra:up
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:5432:5432'
+    networks: [backend, devhost]
+  redis:
+    ports:
+      - '127.0.0.1:6379:6379'
+    networks: [backend, devhost]
+
+networks:
+  devhost:
