@@ -39,8 +39,8 @@ const FIELDS: Record<string, FieldMeta> = {
   'document.issuedBy': { label: 'Кем выдан документ' },
   mobilePhone: { label: 'Мобильный телефон', kind: 'phone' },
   extraPhone: { label: 'Дополнительный телефон', kind: 'phone' },
-  personalEmail: { label: 'Личный e-mail' },
-  workEmail: { label: 'Рабочий e-mail' },
+  personalEmail: { label: 'Личная электронная почта' },
+  workEmail: { label: 'Рабочая электронная почта' },
   actualSameAsRegistration: {
     label: 'Фактический адрес совпадает с регистрацией',
     kind: 'boolean',

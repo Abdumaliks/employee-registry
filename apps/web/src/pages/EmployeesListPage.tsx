@@ -6,6 +6,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   formatDateRu,
   formatUzPhone,
+  isQuickSearchTooShort,
+  QUICK_SEARCH_TOO_SHORT,
   SEARCH_DEFAULT_LIMIT,
   SORT_KEYS,
   type EmployeeListItem,
@@ -96,7 +98,7 @@ export function EmployeesListPage() {
   }
   useEffect(() => {
     const value = quick.trim();
-    if (value === q || (value.length > 0 && value.length < 2)) return undefined;
+    if (value === q || isQuickSearchTooShort(value)) return undefined;
     const timer = setTimeout(() => update({ q: value || null }), 350);
     return () => clearTimeout(timer);
   }, [quick, q, update]);
@@ -232,13 +234,20 @@ export function EmployeesListPage() {
           <Input.Search
             value={quick}
             onChange={(e) => setQuick(e.target.value)}
-            onSearch={(v) => update({ q: v.trim() || null })}
+            onSearch={(v) => {
+              if (!isQuickSearchTooShort(v)) update({ q: v.trim() || null });
+            }}
             placeholder="ФИО, табельный номер, ПИНФЛ или телефон"
             allowClear
             size="large"
             style={{ flex: '1 1 360px' }}
             aria-label="Быстрый поиск"
           />
+          {isQuickSearchTooShort(quick) && (
+            <Typography.Text type="secondary" style={{ alignSelf: 'center' }}>
+              {QUICK_SEARCH_TOO_SHORT}
+            </Typography.Text>
+          )}
           <Button size="large" onClick={() => setDrawerOpen(true)}>
             Расширенный поиск{activeFilters.length > 0 ? ` · ${activeFilters.length}` : ''}
           </Button>

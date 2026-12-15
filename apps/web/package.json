@@ -12,7 +12,8 @@
     "lint": "oxlint --type-aware --deny-warnings src/",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test --project=chromium",
+    "test:e2e:all": "playwright test"
   },
   "dependencies": {
     "@employee-registry/shared": "workspace:*",

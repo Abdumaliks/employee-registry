@@ -7,6 +7,7 @@ import { createDictionaryLookup, todayIn, validateEmployee } from '@employee-reg
 import type { DataSource } from 'typeorm';
 import { createDataSource } from '../src/database/data-source.js';
 import { seedDemoEmployees } from '../src/database/seed/seed-demo.js';
+import { seedDemoUsers } from '../src/database/seed/seed-users.js';
 import { loadDictionaries } from '../src/dictionaries/load-dictionaries.js';
 import { generateDemoEmployees } from '../src/database/seed/demo-employees.js';
 import { insertEmployee } from '../src/employees/employee.persistence.js';
@@ -102,6 +103,25 @@ describe('База данных', () => {
   });
 
   describe('демо-данные', () => {
+    it('демо-пользователи по умолчанию обязаны сменить пароль при первом входе', async () => {
+      expect(await seedDemoUsers(owner, { DEMO_ADMIN_PASSWORD: 'Proverka-Smeny-2026' })).toEqual([
+        'admin',
+      ]);
+      expect(
+        await seedDemoUsers(owner, {
+          DEMO_HR_PASSWORD: 'Proverka-Kadrov-2026',
+          DEMO_FORCE_PASSWORD_CHANGE: 'false',
+        }),
+      ).toEqual(['kadrovik']);
+      const rows = await owner.query<{ username: string; must_change_password: boolean }[]>(
+        `SELECT username, must_change_password FROM users ORDER BY username`,
+      );
+      expect(rows).toEqual([
+        { username: 'admin', must_change_password: true },
+        { username: 'kadrovik', must_change_password: false },
+      ]);
+    });
+
     it('создаёт 200 анкет, каждая проходит полную проверку', async () => {
       expect(await seedDemoEmployees(owner)).toBe(200);
       const [{ n }] = await app.query<[{ n: number }]>(`SELECT count(*)::int AS n FROM employees`);

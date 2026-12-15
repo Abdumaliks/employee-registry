@@ -15,6 +15,10 @@ export const EmployeeEditPage = lazy(() =>
   import('../pages/EmployeeEditPage.tsx').then((m) => ({ default: m.EmployeeEditPage })),
 );
 
+export const UsersPage = lazy(() =>
+  import('../pages/UsersPage.tsx').then((m) => ({ default: m.UsersPage })),
+);
+
 export function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<FullPageSpinner />}>{children}</Suspense>;
 }

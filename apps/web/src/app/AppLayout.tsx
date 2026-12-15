@@ -15,8 +15,13 @@ export function AppLayout() {
     ...(can('employees:write')
       ? [{ key: '/employees/new', label: <Link to="/employees/new">Новая анкета</Link> }]
       : []),
+    ...(can('users:manage')
+      ? [{ key: '/users', label: <Link to="/users">Пользователи</Link> }]
+      : []),
   ];
-  const selected = location.pathname === '/employees/new' ? '/employees/new' : '/employees';
+  const selected = ['/employees/new', '/users'].includes(location.pathname)
+    ? location.pathname
+    : '/employees';
 
   return (
     <Layout style={{ minHeight: '100vh' }}>

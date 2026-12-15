@@ -108,8 +108,8 @@ export const employeeBaseSchema = z.strictObject({
   // В. Контакты и адреса
   mobilePhone: phone('Мобильный телефон'),
   extraPhone: optionalPhone('Дополнительный телефон'),
-  personalEmail: optionalEmail('Личный e-mail'),
-  workEmail: optionalEmail('Рабочий e-mail'),
+  personalEmail: optionalEmail('Личная электронная почта'),
+  workEmail: optionalEmail('Рабочая электронная почта'),
   registrationAddress: addressSchema,
   actualSameAsRegistration: z.boolean({
     error: '«Фактический адрес совпадает с адресом регистрации»: ожидается да или нет',

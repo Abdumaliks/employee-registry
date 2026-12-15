@@ -361,6 +361,28 @@ const textParam = (label: string) =>
         .max(100, `«${label}»: не более 100 символов`),
     );
 
+/**
+ * Поиск по ФИО идёт по триграммному индексу: строка короче 3 символов не даёт ни одной
+ * триграммы, и PostgreSQL читал бы всю таблицу. Цифры (табельный номер, телефон,
+ * ПИНФЛ) ищутся точным совпадением — для них ограничения нет.
+ */
+export const QUICK_SEARCH_MIN_NAME_LENGTH = 3;
+export const QUICK_SEARCH_TOO_SHORT = `Для поиска по ФИО введите не менее ${QUICK_SEARCH_MIN_NAME_LENGTH} символов`;
+
+export function isQuickSearchTooShort(q: string): boolean {
+  const value = q.trim();
+  if (value === '' || /^[\d\s\-()+]+$/.test(value)) return false;
+  return value.replace(/\s+/g, ' ').length < QUICK_SEARCH_MIN_NAME_LENGTH;
+}
+
+const quickSearchParam = queryValue.transform(lastValue).pipe(
+  z
+    .string()
+    .min(1, 'Введите строку поиска')
+    .max(100, '«Поиск»: не более 100 символов')
+    .refine((v) => !isQuickSearchTooShort(v), QUICK_SEARCH_TOO_SHORT),
+);
+
 const exactParam = (label: string) =>
   queryValue
     .transform(lastValue)
@@ -448,7 +470,7 @@ export const SORT_KEYS = [
  */
 export const employeeSearchQuerySchema = z.strictObject({
   /** Быстрый поиск: ФИО, табельный номер, ПИНФЛ, телефон. */
-  q: textParam('Поиск').optional(),
+  q: quickSearchParam.optional(),
   ...buildFilterShape(),
   sort: queryValue
     .transform(lastValue)

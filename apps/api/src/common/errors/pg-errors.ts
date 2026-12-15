@@ -43,12 +43,12 @@ const UNIQUE_CONSTRAINTS: Record<string, FieldIssue> = {
   employees_personal_email_key: {
     field: 'personalEmail',
     code: 'S05',
-    message: 'Этот e-mail уже указан в другой анкете',
+    message: 'Этот адрес электронной почты уже указан в другой анкете',
   },
   employees_work_email_key: {
     field: 'workEmail',
     code: 'S05',
-    message: 'Этот e-mail уже указан в другой анкете',
+    message: 'Этот адрес электронной почты уже указан в другой анкете',
   },
   employees_contract_number_key: {
     field: 'contractNumber',

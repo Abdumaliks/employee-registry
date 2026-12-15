@@ -3,7 +3,9 @@ import {
   EMPLOYEE_FILTERS,
   EMPLOYEE_SORTS,
   employeeSearchQuerySchema,
+  isQuickSearchTooShort,
   normalizeExactFilter,
+  QUICK_SEARCH_TOO_SHORT,
   SENSITIVE_FILTERS,
   SORT_KEYS,
 } from './search.js';
@@ -66,5 +68,25 @@ describe('параметры поиска', () => {
     expect(normalizeExactFilter('mobilePhone', '90 123-45-67')).toBe('+998901234567');
     expect(normalizeExactFilter('pinfl', '3150 3951 2345 67')).toBe('31503951234567');
     expect(normalizeExactFilter('documentSeries', 'aa ')).toBe('AA');
+  });
+});
+
+describe('быстрый поиск: минимальная длина', () => {
+  it.each([
+    ['ов', true],
+    [' ив ', true],
+    ['иван', false],
+    ['7', false],
+    ['99 555-11-22', false],
+    ['', false],
+  ])('«%s» — слишком коротко: %s', (q, tooShort) => {
+    expect(isQuickSearchTooShort(q)).toBe(tooShort);
+  });
+
+  it('короткая строка ФИО отклоняется схемой с понятным сообщением', () => {
+    const res = employeeSearchQuerySchema.safeParse({ q: 'ов' });
+    expect(res.success).toBe(false);
+    expect(res.error?.issues[0]?.message).toBe(QUICK_SEARCH_TOO_SHORT);
+    expect(employeeSearchQuerySchema.safeParse({ q: '12' }).success).toBe(true);
   });
 });

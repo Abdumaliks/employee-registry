@@ -8,6 +8,7 @@ import {
   EmployeesListPage,
   EmployeeViewPage,
   Lazy,
+  UsersPage,
 } from './lazy-pages.tsx';
 import { LoginPage } from '../pages/LoginPage.tsx';
 import { AppLayout } from './AppLayout.tsx';
@@ -56,6 +57,16 @@ export const router = createBrowserRouter([
               <RequirePermission permission="employees:write">
                 <Lazy>
                   <EmployeeEditPage />
+                </Lazy>
+              </RequirePermission>
+            ),
+          },
+          {
+            path: '/users',
+            element: (
+              <RequirePermission permission="users:manage">
+                <Lazy>
+                  <UsersPage />
                 </Lazy>
               </RequirePermission>
             ),

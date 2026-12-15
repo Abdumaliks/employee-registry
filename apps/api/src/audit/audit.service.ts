@@ -17,7 +17,9 @@ export type AuditAction =
   | 'EMPLOYEE_UPDATE'
   | 'EMPLOYEE_VIEW'
   | 'EMPLOYEE_SEARCH'
-  | 'EMPLOYEE_CHECK_UNIQUE';
+  | 'EMPLOYEE_CHECK_UNIQUE'
+  | 'USER_CREATE'
+  | 'USER_UPDATE';
 
 export interface AuditEntry {
   action: AuditAction;

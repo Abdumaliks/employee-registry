@@ -16,6 +16,7 @@ import { EmployeesModule } from './employees/employees.module.js';
 import { HealthModule } from './health/health.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { RedisThrottlerStorage } from './redis/throttler.storage.js';
+import { UsersModule } from './users/users.module.js';
 
 const reflector = new Reflector();
 
@@ -48,6 +49,7 @@ const reflector = new Reflector();
     DictionariesModule,
     EmployeesModule,
     HealthModule,
+    UsersModule,
   ],
   providers: [
     // Порядок важен: лимит запросов -> кто вы (вход) -> что вам можно (права).

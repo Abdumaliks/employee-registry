@@ -133,8 +133,12 @@ function EmployeeDetails({
           <Descriptions.Item label="Дополнительный телефон">
             {data.extraPhone ? formatUzPhone(data.extraPhone) : '—'}
           </Descriptions.Item>
-          <Descriptions.Item label="Личный e-mail">{dash(data.personalEmail)}</Descriptions.Item>
-          <Descriptions.Item label="Рабочий e-mail">{dash(data.workEmail)}</Descriptions.Item>
+          <Descriptions.Item label="Личная электронная почта">
+            {dash(data.personalEmail)}
+          </Descriptions.Item>
+          <Descriptions.Item label="Рабочая электронная почта">
+            {dash(data.workEmail)}
+          </Descriptions.Item>
           <Descriptions.Item label="Адрес регистрации" span={2}>
             {addressText(data.registrationAddress, lookup)}
           </Descriptions.Item>

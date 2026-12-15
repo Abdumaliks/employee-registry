@@ -44,6 +44,7 @@ export async function startStack(extraEnv: Record<string, string> = {}): Promise
     DEMO_ADMIN_PASSWORD: PASSWORDS.admin,
     DEMO_HR_PASSWORD: PASSWORDS.kadrovik,
     DEMO_VIEWER_PASSWORD: PASSWORDS.viewer,
+    DEMO_FORCE_PASSWORD_CHANGE: 'false',
   });
 
   const keysDir = mkdtempSync(join(tmpdir(), 'jwt-'));

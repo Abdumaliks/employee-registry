@@ -296,7 +296,7 @@ export function ContactsSection({ dict, unique }: SectionProps) {
         <PhoneField name="extraPhone" label="Дополнительный телефон" />
         <TextField
           name="personalEmail"
-          label="Личный e-mail"
+          label="Личная электронная почта"
           inputMode="email"
           maxLength={254}
           onBlur={() => unique.check('personalEmail')}
@@ -304,7 +304,7 @@ export function ContactsSection({ dict, unique }: SectionProps) {
         />
         <TextField
           name="workEmail"
-          label="Рабочий e-mail"
+          label="Рабочая электронная почта"
           inputMode="email"
           maxLength={254}
           onBlur={() => unique.check('workEmail')}

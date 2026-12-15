@@ -612,7 +612,7 @@ describe('Быстрый поиск, сортировка, страницы', ()
       do {
         const res = await request(http)
           .get('/api/v1/employees')
-          .query({ q: 'ов', sort, order, limit: '7', ...(cursor ? { cursor } : {}) })
+          .query({ q: 'ова', sort, order, limit: '7', ...(cursor ? { cursor } : {}) })
           .set(hr)
           .expect(200);
         total = res.body.total.value;
@@ -620,13 +620,23 @@ describe('Быстрый поиск, сортировка, страницы', ()
         cursor = res.body.nextCursor ?? undefined;
       } while (cursor);
       const expected = await stack.owner.query<{ id: string }[]>(
-        `SELECT id FROM employees WHERE search_name LIKE '%ов%' ORDER BY ${sqlOrder}`,
+        `SELECT id FROM employees WHERE search_name LIKE '%ова%' ORDER BY ${sqlOrder}`,
       );
-      expect(expected.length).toBeGreaterThan(14);
+      expect(expected.length).toBeGreaterThan(7);
       expect(total).toBe(expected.length);
       expect(seen).toEqual(expected.map((r) => r.id));
     },
   );
+
+  it('поиск по ФИО — от 3 символов; короткие цифры (табельный номер) разрешены', async () => {
+    const short = await request(http)
+      .get('/api/v1/employees')
+      .query({ q: 'ов' })
+      .set(hr)
+      .expect(400);
+    expect(short.body.errors[0].message).toBe('Для поиска по ФИО введите не менее 3 символов');
+    await request(http).get('/api/v1/employees').query({ q: '7' }).set(hr).expect(200);
+  });
 
   it('поиск по части ФИО без совпадений: пустая страница и ноль найденных', async () => {
     const res = await request(http)

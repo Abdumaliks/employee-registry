@@ -25,5 +25,8 @@ export default defineConfig({
       // Локально — установленный Google Chrome (без скачивания браузера), в CI — Chromium Playwright.
       use: { ...devices['Desktop Chrome'], ...(process.env['CI'] ? {} : { channel: 'chrome' }) },
     },
+    // Firefox и WebKit (движок Safari): npx playwright test --project=firefox --project=webkit
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
 });

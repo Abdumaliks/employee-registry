@@ -2,7 +2,11 @@
  * Сквозные тесты API на настоящих PostgreSQL и Redis:
  * авторизация и сеансы, права, ошибки, справочники, лимиты, устойчивость.
  */
-import { PATH_METADATA } from '@nestjs/common/constants.js';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants.js';
+import { RequestMethod } from '@nestjs/common';
+import { roleHasPermission, type Permission, type RoleCode } from '@employee-registry/shared';
 import { DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
 import type { App } from 'supertest/types.js';
 import request from 'supertest';
@@ -36,6 +40,28 @@ async function login(username: keyof typeof PASSWORDS) {
     .send({ username, password: PASSWORDS[username] })
     .expect(200);
   return { token: res.body.accessToken as string, cookie: refreshCookie(res), body: res.body };
+}
+
+/** Все маршруты приложения: «МЕТОД /путь». */
+function discoverRoutes(): string[] {
+  const discovery = stack.app.get(DiscoveryService);
+  const scanner = stack.app.get(MetadataScanner);
+  const routes: string[] = [];
+  for (const wrapper of discovery.getControllers()) {
+    const instance = wrapper.instance as Record<string, unknown> | undefined;
+    if (!instance) continue;
+    const base = Reflect.getMetadata(PATH_METADATA, wrapper.metatype as object) as string;
+    const proto = Object.getPrototypeOf(instance) as object;
+    for (const name of scanner.getAllMethodNames(proto)) {
+      const handler = (proto as Record<string, unknown>)[name] as () => unknown;
+      const path = Reflect.getMetadata(PATH_METADATA, handler) as string | undefined;
+      if (path === undefined) continue;
+      const method = RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler) as number];
+      const full = ['/api/v1', base, path].filter((x) => x && x !== '/').join('/');
+      routes.push(`${method} ${full.replace(/\/+/g, '/')}`);
+    }
+  }
+  return routes.toSorted();
 }
 
 beforeAll(async () => {
@@ -356,6 +382,65 @@ describe('Права', () => {
     expect(unprotected).toEqual([]);
   });
 
+  /**
+   * Матрица доступа: каждый маршрут API и кто к нему допущен.
+   * public — без входа; signed-in — любой вошедший (в том числе до смены пароля);
+   * иначе — право. Новый маршрут без строки здесь роняет тест.
+   */
+  const ROUTE_MATRIX: Record<string, 'public' | 'signed-in' | Permission> = {
+    'POST /api/v1/auth/login': 'public',
+    'POST /api/v1/auth/refresh': 'public',
+    'POST /api/v1/auth/logout': 'signed-in',
+    'POST /api/v1/auth/logout-all': 'signed-in',
+    'GET /api/v1/auth/me': 'signed-in',
+    'POST /api/v1/auth/change-password': 'signed-in',
+    'GET /api/v1/health/live': 'public',
+    'GET /api/v1/health/ready': 'public',
+    'GET /api/v1/dictionaries': 'dictionaries:read',
+    'GET /api/v1/dictionaries/:name': 'dictionaries:read',
+    'GET /api/v1/employees': 'employees:read',
+    'POST /api/v1/employees': 'employees:write',
+    'POST /api/v1/employees/check-unique': 'employees:write',
+    'GET /api/v1/employees/:id': 'employees:read',
+    'PUT /api/v1/employees/:id': 'employees:write',
+    'GET /api/v1/employees/:id/history': 'employees:history',
+    'GET /api/v1/users': 'users:manage',
+    'POST /api/v1/users': 'users:manage',
+    'PATCH /api/v1/users/:id': 'users:manage',
+  };
+
+  it('матрица доступа описывает все маршруты API', () => {
+    expect(discoverRoutes()).toEqual(Object.keys(ROUTE_MATRIX).toSorted());
+  });
+
+  it('все маршруты × все роли: доступ ровно по матрице', async () => {
+    const roles: Record<keyof typeof PASSWORDS, RoleCode> = {
+      admin: 'ADMIN',
+      kadrovik: 'HR',
+      viewer: 'VIEWER',
+    };
+    const mismatches: string[] = [];
+    for (const [username, role] of Object.entries(roles) as [keyof typeof PASSWORDS, RoleCode][]) {
+      const { token } = await login(username);
+      for (const [route, access] of Object.entries(ROUTE_MATRIX)) {
+        if (access === 'public' || access === 'signed-in') continue;
+        const [method = 'GET', path = ''] = route.split(' ');
+        const url = path
+          .replace(':id', '01a00000-0000-7000-8000-000000000000')
+          .replace(':name', 'regions');
+        const verb = method.toLowerCase() as 'get' | 'post' | 'put' | 'patch';
+        const agent = request(http);
+        const req = agent[verb](url).set('Authorization', `Bearer ${token}`).set('If-Match', '"1"');
+        const res = method === 'GET' ? await req : await req.send({});
+        const allowed = roleHasPermission(role, access);
+        // Разрешено — что угодно, кроме 401/403 (400 за пустое тело, 404 за чужой id — это не отказ в доступе).
+        const ok = allowed ? res.status !== 401 && res.status !== 403 : res.status === 403;
+        if (!ok) mismatches.push(`${role} ${route}: ${res.status}`);
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
   it.each(['admin', 'kadrovik', 'viewer'] as const)('роль %s читает справочники', async (role) => {
     const { token } = await login(role);
     await request(http)
@@ -439,6 +524,157 @@ describe('Ошибки и заголовки', () => {
     const res = await request(http).get('/api/docs/openapi.json').expect(200);
     expect(res.body.info.title).toBe('Кадровая программа — API');
     expect(Object.keys(res.body.paths)).toContain('/api/v1/auth/login');
+  });
+
+  it('docs/openapi.json совпадает с API (обновить: UPDATE_OPENAPI=1)', async () => {
+    const res = await request(http).get('/api/docs/openapi.json').expect(200);
+    const file = fileURLToPath(new URL('../../../docs/openapi.json', import.meta.url));
+    if (process.env['UPDATE_OPENAPI'] === '1') {
+      writeFileSync(file, `${JSON.stringify(res.body, null, 2)}\n`);
+    }
+    // Сравниваем данные, а не текст: файл форматирует Prettier.
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(res.body);
+  });
+});
+
+describe('Пользователи (администратор)', () => {
+  const TEMP = 'Vremennyi-Parol-2026';
+  let admin: string;
+
+  beforeAll(async () => {
+    admin = `Bearer ${(await login('admin')).token}`;
+  });
+
+  async function createUser(username: string, role = 'HR') {
+    const res = await request(http)
+      .post('/api/v1/users')
+      .set('Authorization', admin)
+      .send({ username, fullName: 'Проверочный Пользователь', role, temporaryPassword: TEMP })
+      .expect(201);
+    return res.body as { id: string; mustChangePassword: boolean };
+  }
+
+  function loginAs(username: string, password = TEMP) {
+    return request(http).post('/api/v1/auth/login').send({ username, password });
+  }
+
+  it('создаёт пользователя с временным паролем: до смены пароля работать нельзя', async () => {
+    const created = await createUser('novyi.kadrovik');
+    expect(created.mustChangePassword).toBe(true);
+    const res = await loginAs('novyi.kadrovik').expect(200);
+    expect(res.body.user.mustChangePassword).toBe(true);
+    const problem = await request(http)
+      .get('/api/v1/employees')
+      .set('Authorization', `Bearer ${res.body.accessToken}`)
+      .expect(403);
+    expect(problem.body.code).toBe('PASSWORD_CHANGE_REQUIRED');
+  });
+
+  it('дубль логина — 409 с указанием поля; слабый пароль — 400', async () => {
+    await createUser('dubl.login');
+    const dup = await request(http)
+      .post('/api/v1/users')
+      .set('Authorization', admin)
+      .send({ username: 'dubl.login', fullName: 'Другой', role: 'VIEWER', temporaryPassword: TEMP })
+      .expect(409);
+    expect(dup.body.errors[0].field).toBe('username');
+    const weak = await request(http)
+      .post('/api/v1/users')
+      .set('Authorization', admin)
+      .send({
+        username: 'slabyi',
+        fullName: 'Слабый Пароль',
+        role: 'VIEWER',
+        temporaryPassword: 'slabyi-slabyi',
+      })
+      .expect(400);
+    expect(weak.body.code).toBe('WEAK_PASSWORD');
+  });
+
+  it('блокировка сразу отзывает сеансы и запрещает вход', async () => {
+    const { id } = await createUser('blokirovka');
+    const session = await loginAs('blokirovka').expect(200);
+    const token = `Bearer ${session.body.accessToken}`;
+    await request(http).get('/api/v1/auth/me').set('Authorization', token).expect(200);
+
+    const res = await request(http)
+      .patch(`/api/v1/users/${id}`)
+      .set('Authorization', admin)
+      .send({ isActive: false })
+      .expect(200);
+    expect(res.body).toMatchObject({ isActive: false, activeSessions: 0 });
+    await request(http).get('/api/v1/auth/me').set('Authorization', token).expect(401);
+    await loginAs('blokirovka').expect(401);
+
+    await request(http)
+      .patch(`/api/v1/users/${id}`)
+      .set('Authorization', admin)
+      .send({ isActive: true })
+      .expect(200);
+    await loginAs('blokirovka').expect(200);
+  });
+
+  it('смена роли отзывает сеансы: права из старого токена больше не действуют', async () => {
+    const { id } = await createUser('smena.roli', 'VIEWER');
+    const session = await loginAs('smena.roli').expect(200);
+    await request(http)
+      .patch(`/api/v1/users/${id}`)
+      .set('Authorization', admin)
+      .send({ role: 'HR', fullName: 'Новое Имя Пользователя' })
+      .expect(200);
+    await request(http)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${session.body.accessToken}`)
+      .expect(401);
+  });
+
+  it('снятие временной блокировки и новый временный пароль', async () => {
+    const { id } = await createUser('zabyl.parol');
+    for (let i = 0; i < 3; i++) await loginAs('zabyl.parol', 'Nevernyi-Parol-1');
+    const locked = await request(http).get('/api/v1/users').set('Authorization', admin).expect(200);
+    expect(locked.body.find((u: { id: string }) => u.id === id).lockedUntil).not.toBeNull();
+
+    const reset = await request(http)
+      .patch(`/api/v1/users/${id}`)
+      .set('Authorization', admin)
+      .send({ unlock: true, temporaryPassword: 'Novyi-Vremennyi-2026' })
+      .expect(200);
+    expect(reset.body).toMatchObject({ lockedUntil: null, mustChangePassword: true });
+    await loginAs('zabyl.parol', 'Novyi-Vremennyi-2026').expect(200);
+  });
+
+  it('администратор не может заблокировать себя или снять с себя роль', async () => {
+    const me = await request(http).get('/api/v1/auth/me').set('Authorization', admin).expect(200);
+    for (const body of [{ isActive: false }, { role: 'HR' }]) {
+      await request(http)
+        .patch(`/api/v1/users/${me.body.id}`)
+        .set('Authorization', admin)
+        .send(body)
+        .expect(400);
+    }
+  });
+
+  it('несуществующий пользователь — 404; пустое изменение — 400', async () => {
+    await request(http)
+      .patch('/api/v1/users/01a00000-0000-7000-8000-000000000000')
+      .set('Authorization', admin)
+      .send({ isActive: true })
+      .expect(404);
+    const { id } = await createUser('pustoe.izm');
+    await request(http)
+      .patch(`/api/v1/users/${id}`)
+      .set('Authorization', admin)
+      .send({})
+      .expect(400);
+  });
+
+  it('создание и изменения пользователей пишутся в журнал без паролей', async () => {
+    const rows = await stack.owner.query<{ action: string; changes: Record<string, unknown> }[]>(
+      `SELECT action, changes FROM audit_log WHERE action IN ('USER_CREATE', 'USER_UPDATE')`,
+    );
+    expect(new Set(rows.map((r) => r.action))).toEqual(new Set(['USER_CREATE', 'USER_UPDATE']));
+    expect(JSON.stringify(rows)).not.toContain('Vremennyi');
+    expect(rows.some((r) => r.changes['passwordReset'] === true)).toBe(true);
   });
 });
 

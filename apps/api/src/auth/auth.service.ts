@@ -13,6 +13,7 @@ import { getDummyHash, hashPassword, passwordProblems, verifyPassword } from './
 import { RevocationService } from './revocation.service.js';
 import { SessionsRepository } from './sessions.repository.js';
 import { hashRefreshToken, newRefreshToken, type AccessTokenPayload } from './tokens.js';
+import { transactionWithRetry } from '../database/transaction.js';
 
 /** Контекст запроса для журнала и сеанса. */
 export interface ClientInfo {
@@ -133,7 +134,7 @@ export class AuthService {
     if (!refreshToken) throw new ApiException(401, 'SESSION_EXPIRED');
     const tokenHash = hashRefreshToken(refreshToken);
 
-    const outcome = await this.dataSource.transaction(async (tx) => {
+    const outcome = await transactionWithRetry(this.dataSource, async (tx) => {
       const session = await this.sessions.findByHashForUpdate(tokenHash, tx);
       if (!session) return { kind: 'invalid' as const };
       if (session.revokedAt) {
@@ -245,7 +246,7 @@ export class AuthService {
     }
 
     const hash = await hashPassword(newPassword);
-    const { issued, families } = await this.dataSource.transaction(async (tx) => {
+    const { issued, families } = await transactionWithRetry(this.dataSource, async (tx) => {
       await this.users.updatePassword(user.id, hash, tx);
       const revoked = await this.sessions.revokeAllForUser(user.id, 'password_changed', tx);
       const fresh = { ...user, mustChangePassword: false };

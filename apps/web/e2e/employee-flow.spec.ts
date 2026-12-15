@@ -67,7 +67,7 @@ test.describe('Кадровик', () => {
     page = await signedIn(browser, 'kadrovik');
   });
   test.afterAll(async () => {
-    await page.close();
+    await page?.close();
   });
 
   test('создаёт анкету, находит её, просматривает и изменяет', async ({ baseURL }) => {

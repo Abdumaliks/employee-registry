@@ -50,6 +50,7 @@ import {
   orderByAlias,
   SqlParams,
 } from './employee-search.sql.js';
+import { transactionWithRetry } from '../database/transaction.js';
 
 export interface RequestContext {
   user: RequestUser;
@@ -92,7 +93,7 @@ export class EmployeesService {
     }
     try {
       const { data, warnings } = await this.validate(input, { employeeId: null });
-      const result = await this.db.transaction(async (tx) => {
+      const result = await transactionWithRetry(this.db, async (tx) => {
         await this.checkServerRules(tx, data, null);
         const created = await insertEmployee(tx, data, ctx.user.id);
         await this.audit.record(
@@ -139,7 +140,7 @@ export class EmployeesService {
       previousRefIds: collectRefKeys(current.data),
     });
 
-    return this.db.transaction(async (tx) => {
+    return transactionWithRetry(this.db, async (tx) => {
       const locked = await loadEmployee(tx, id, true);
       if (!locked) throw new ApiException(404, 'NOT_FOUND', 'Анкета не найдена');
       if (locked.version !== expectedVersion) throw this.versionConflict();
@@ -527,13 +528,13 @@ export class EmployeesService {
       issues.push({
         field: 'personalEmail',
         code: 'S05',
-        message: 'Этот e-mail уже указан в другой анкете',
+        message: 'Этот адрес электронной почты уже указан в другой анкете',
       });
     if (any('workEmail'))
       issues.push({
         field: 'workEmail',
         code: 'S05',
-        message: 'Этот e-mail уже указан в другой анкете',
+        message: 'Этот адрес электронной почты уже указан в другой анкете',
       });
     if (any('contract'))
       issues.push({
