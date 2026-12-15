@@ -64,6 +64,7 @@ describe('База данных', () => {
         'InitSchema1765700000000',
         'ReferenceData1765700001000',
         'AuditPartitionDefiner1765800000000',
+        'PersonnelNumberOverflow1765900000000',
       ]);
     });
 
@@ -86,6 +87,7 @@ describe('База данных', () => {
     });
 
     it('откат и повторное применение миграций проходят без ошибок', async () => {
+      await owner.undoLastMigration({ transaction: 'each' });
       await owner.undoLastMigration({ transaction: 'each' });
       await owner.undoLastMigration({ transaction: 'each' });
       await owner.undoLastMigration({ transaction: 'each' });
@@ -115,6 +117,16 @@ describe('База данных', () => {
         `SELECT personnel_number FROM employees ORDER BY personnel_number LIMIT 2`,
       );
       expect(rows.map((r) => r.personnel_number)).toEqual(['000001', '000002']);
+    });
+
+    it('табельный номер после 999 999 не обрезается (найдено на миллионе анкет)', async () => {
+      const rows = await owner.query<{ a: string; b: string }[]>(
+        `SELECT setval('employee_personnel_number_seq', 999998) AS _, next_personnel_number() AS a, next_personnel_number() AS b`,
+      );
+      expect([rows[0]?.a, rows[0]?.b]).toEqual(['999999', '1000000']);
+      await owner.query(
+        `SELECT setval('employee_personnel_number_seq', (SELECT count(*) FROM employees))`,
+      );
     });
 
     it('дата возвращается строкой без сдвига часового пояса', async () => {

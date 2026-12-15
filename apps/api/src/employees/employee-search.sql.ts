@@ -265,13 +265,27 @@ export function filterConditions(query: EmployeeSearchQuery, p: SqlParams): stri
  */
 export function quickSearchCondition(q: string, p: SqlParams, sensitiveAllowed: boolean): string {
   const digits = q.replace(/[\s\-()+]/g, '');
-  if (/^\d{14}$/.test(digits) && sensitiveAllowed) return `e.pinfl = ${p.add(digits)}`;
-  if (/^\d{1,6}$/.test(digits)) return `e.personnel_number = ${p.add(digits.padStart(6, '0'))}`;
-  if (/^\d{9,12}$/.test(digits)) {
-    const phone = normalizeExactFilter('mobilePhone', digits);
-    return `e.mobile_phone = ${p.add(phone)}`;
+  switch (quickSearchKind(q, sensitiveAllowed)) {
+    case 'pinfl':
+      return `e.pinfl = ${p.add(digits)}`;
+    case 'personnelNumber':
+      return `e.personnel_number = ${p.add(digits.padStart(6, '0'))}`;
+    case 'phone':
+      return `e.mobile_phone = ${p.add(normalizeExactFilter('mobilePhone', digits))}`;
+    default:
+      return `e.search_name LIKE ${p.add(likeContains(normalizeName(q)))} ESCAPE '\\'`;
   }
-  return `e.search_name LIKE ${p.add(likeContains(normalizeName(q)))} ESCAPE '\\'`;
+}
+
+export type QuickSearchKind = 'pinfl' | 'personnelNumber' | 'phone' | 'name';
+
+/** Что ищется быстрым поиском — по виду строки. */
+export function quickSearchKind(q: string, sensitiveAllowed: boolean): QuickSearchKind {
+  const digits = q.replace(/[\s\-()+]/g, '');
+  if (/^\d{14}$/.test(digits) && sensitiveAllowed) return 'pinfl';
+  if (/^\d{1,6}$/.test(digits)) return 'personnelNumber';
+  if (/^\d{9,12}$/.test(digits)) return 'phone';
+  return 'name';
 }
 
 // ----- Сортировка и пагинация по ключу -----
@@ -363,4 +377,18 @@ export function orderBy(sort: EmployeeSortKey, order: 'asc' | 'desc'): string {
 /** Колонки сортировки текстом — из них строится курсор следующей страницы. */
 export function cursorSelect(sort: EmployeeSortKey): string {
   return SORT_COLUMNS[sort].map((c, i) => `${c.expr}::text AS "_c${i}"`).join(', ');
+}
+
+/** Колонки сортировки как есть (для выборки во вспомогательную таблицу запроса). */
+export function sortColumnList(sort: EmployeeSortKey): string {
+  return SORT_COLUMNS[sort].map((c) => c.expr).join(', ');
+}
+
+/** Колонки сортировки под псевдонимами "_o0", "_o1"… — для сортировки во внешнем запросе. */
+export function sortAliasSelect(sort: EmployeeSortKey): string {
+  return SORT_COLUMNS[sort].map((c, i) => `${c.expr} AS "_o${i}"`).join(', ');
+}
+
+export function orderByAlias(sort: EmployeeSortKey, order: 'asc' | 'desc', table: string): string {
+  return SORT_COLUMNS[sort].map((_, i) => `${table}."_o${i}" ${order.toUpperCase()}`).join(', ');
 }

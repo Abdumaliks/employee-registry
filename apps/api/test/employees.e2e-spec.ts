@@ -599,6 +599,48 @@ describe('Быстрый поиск, сортировка, страницы', ()
     expect(seen).toEqual(ordered.map((r) => r.id));
   });
 
+  it.each([
+    ['lastName', 'asc', 'last_name, first_name, id'],
+    ['hireDate', 'desc', 'hire_date DESC, id DESC'],
+    ['birthDate', 'asc', 'birth_date, id'],
+  ] as const)(
+    'поиск по части ФИО: страницы по курсору (%s, %s) совпадают с запросом к БД',
+    async (sort, order, sqlOrder) => {
+      const seen: string[] = [];
+      let cursor: string | undefined;
+      let total = 0;
+      do {
+        const res = await request(http)
+          .get('/api/v1/employees')
+          .query({ q: 'ов', sort, order, limit: '7', ...(cursor ? { cursor } : {}) })
+          .set(hr)
+          .expect(200);
+        total = res.body.total.value;
+        seen.push(...res.body.items.map((i: { id: string }) => i.id));
+        cursor = res.body.nextCursor ?? undefined;
+      } while (cursor);
+      const expected = await stack.owner.query<{ id: string }[]>(
+        `SELECT id FROM employees WHERE search_name LIKE '%ов%' ORDER BY ${sqlOrder}`,
+      );
+      expect(expected.length).toBeGreaterThan(14);
+      expect(total).toBe(expected.length);
+      expect(seen).toEqual(expected.map((r) => r.id));
+    },
+  );
+
+  it('поиск по части ФИО без совпадений: пустая страница и ноль найденных', async () => {
+    const res = await request(http)
+      .get('/api/v1/employees')
+      .query({ q: 'несуществующаяфамилия' })
+      .set(hr)
+      .expect(200);
+    expect(res.body).toMatchObject({
+      items: [],
+      nextCursor: null,
+      total: { value: 0, exact: true },
+    });
+  });
+
   it('сортировка по убыванию даты приёма', async () => {
     const res = await request(http)
       .get('/api/v1/employees')

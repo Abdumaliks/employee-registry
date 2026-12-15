@@ -11,7 +11,12 @@ import {
 } from '@employee-registry/shared';
 import type { Request, Response } from 'express';
 import { ApiException } from '../common/errors/api.exception.js';
-import { AllowDuringPasswordChange, CurrentUser, Public } from '../common/security/decorators.js';
+import {
+  AllowDuringPasswordChange,
+  CurrentUser,
+  LoginThrottled,
+  Public,
+} from '../common/security/decorators.js';
 import type { RequestUser } from '../common/security/request-user.js';
 import { ENV } from '../config/config.module.js';
 import { env as appEnv, type Env } from '../config/env.js';
@@ -50,6 +55,7 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(200)
+  @LoginThrottled()
   @Throttle({
     // Лимиты читаются из конфигурации при запросе (функция), а не при загрузке модуля.
     default: { limit: () => appEnv().LOGIN_RATE_LIMIT_PER_IP, ttl: minutes(1) },

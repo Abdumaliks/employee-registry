@@ -3,3 +3,5 @@ dist
 coverage
 PLAN.md
 _plan
+test-results
+playwright-report

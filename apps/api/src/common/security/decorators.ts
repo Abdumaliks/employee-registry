@@ -6,6 +6,14 @@ import type { RequestUser } from './request-user.js';
 export const IS_PUBLIC = 'security:public';
 export const REQUIRED_PERMISSION = 'security:permission';
 export const ALLOW_DURING_PASSWORD_CHANGE = 'security:allow-password-change';
+export const LOGIN_THROTTLED = 'security:login-throttled';
+
+/**
+ * Маршрут считает попытки входа на один логин (именованный лимит login).
+ * Именованный лимит в @nestjs/throttler действует на всех маршрутах, поэтому
+ * он включается только там, где стоит эта метка (см. app.module.ts).
+ */
+export const LoginThrottled = () => SetMetadata(LOGIN_THROTTLED, true);
 
 /**
  * Маршрут доступен без входа. По умолчанию закрыто всё: открытый маршрут

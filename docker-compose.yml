@@ -17,6 +17,28 @@ services:
   postgres:
     <<: *hardening
     image: postgres:18-alpine
+    # Настройки памяти и планировщика. Значения по умолчанию PostgreSQL рассчитаны на минимальный
+    # сервер (shared_buffers 128 МБ). Здесь — для машины от 4 ГБ; на сервере — по его ресурсам
+    # (shared_buffers ≈ 25% памяти, effective_cache_size ≈ 50–75%).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-512MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-2GB}
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      # SSD: случайное чтение почти не дороже последовательного — планировщик охотнее берёт индексы.
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      # Медленные запросы — в журнал СУБД.
+      - -c
+      - log_min_duration_statement=500ms
+    shm_size: 512mb
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?задайте POSTGRES_DB в .env}
       POSTGRES_USER: ${POSTGRES_USER:?задайте POSTGRES_USER в .env}
@@ -108,6 +130,7 @@ services:
       # По http://localhost cookie без флага Secure; за HTTPS — true.
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      RATE_LIMIT_PER_IP_PER_MINUTE: ${RATE_LIMIT_PER_IP_PER_MINUTE:-300}
     volumes:
       - jwtkeys:/run/keys:ro
     depends_on:

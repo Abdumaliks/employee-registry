@@ -44,6 +44,10 @@ import {
   filterConditions,
   orderBy,
   quickSearchCondition,
+  quickSearchKind,
+  sortAliasSelect,
+  sortColumnList,
+  orderByAlias,
   SqlParams,
 } from './employee-search.sql.js';
 
@@ -237,7 +241,7 @@ export class EmployeesService {
     const filterSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
     const filterParams = [...p.values];
 
-    let pageWhere = filterSql;
+    let cursorSql: string | null = null;
     if (query.cursor) {
       const cursor = decodeCursor(query.cursor);
       if (!cursor || cursor.s !== sort || cursor.o !== order) {
@@ -247,30 +251,68 @@ export class EmployeesService {
           'Некорректная позиция страницы: начните поиск заново',
         );
       }
-      const condition = cursorCondition(cursor, p);
-      pageWhere = filterSql ? `${filterSql} AND ${condition}` : `WHERE ${condition}`;
+      cursorSql = cursorCondition(cursor, p);
     }
+    const pageConditions = cursorSql ? [...where, cursorSql] : where;
+    const pageWhere = pageConditions.length > 0 ? `WHERE ${pageConditions.join(' AND ')}` : '';
+
+    const listColumns = `
+      e.id, e.personnel_number AS "personnelNumber", e.last_name AS "lastName",
+      e.first_name AS "firstName", e.middle_name AS "middleName", e.birth_date AS "birthDate",
+      dep.name AS "departmentName", pos.name AS "positionName", st.name AS "statusName",
+      st.is_dismissed AS "isDismissed", e.hire_date AS "hireDate", e.mobile_phone AS "mobilePhone",
+      ${cursorSelect(sort)}`;
+    const listJoins = `
+      JOIN ref_departments dep ON dep.id = e.department_id
+      JOIN ref_positions pos ON pos.id = e.position_id
+      JOIN ref_employee_statuses st ON st.id = e.status_id`;
 
     const pageSql = `
-      SELECT e.id, e.personnel_number AS "personnelNumber", e.last_name AS "lastName",
-             e.first_name AS "firstName", e.middle_name AS "middleName", e.birth_date AS "birthDate",
-             dep.name AS "departmentName", pos.name AS "positionName", st.name AS "statusName",
-             st.is_dismissed AS "isDismissed", e.hire_date AS "hireDate", e.mobile_phone AS "mobilePhone",
-             ${cursorSelect(sort)}
-        FROM employees e
-        JOIN ref_departments dep ON dep.id = e.department_id
-        JOIN ref_positions pos ON pos.id = e.position_id
-        JOIN ref_employee_statuses st ON st.id = e.status_id
+      SELECT ${listColumns}
+        FROM employees e ${listJoins}
         ${pageWhere}
        ORDER BY ${orderBy(sort, order)}
        LIMIT ${limit + 1}`;
     // Точный COUNT(*) по миллиону строк дороже самого поиска: считаем до предела.
     const countSql = `SELECT count(*)::int AS n FROM (SELECT 1 FROM employees e ${filterSql} LIMIT ${SEARCH_COUNT_LIMIT + 1}) t`;
 
-    const [rows, countRows] = await Promise.all([
-      this.db.query<(EmployeeListItem & Record<string, string>)[]>(pageSql, p.values),
-      this.db.query<{ n: number }[]>(countSql, filterParams),
-    ]);
+    let rows: ListRow[];
+    let n: number;
+    if (query.q && quickSearchKind(query.q, sensitiveAllowed) === 'name') {
+      // Поиск по части ФИО. Совпадения с фамилией лежат в индексе сортировки одним куском,
+      // и обход этого индекса «с начала» отбрасывает сотни тысяч строк (найдено на миллионе анкет).
+      // Поэтому сначала собираем совпадения триграммным индексом (не больше предела подсчёта),
+      // сортируем только их и заодно получаем количество — одним запросом.
+      const foundSql = `
+        WITH found AS MATERIALIZED (
+          SELECT ${sortColumnList(sort)} FROM employees e ${filterSql} LIMIT ${SEARCH_COUNT_LIMIT + 1}
+        ),
+        page AS (
+          SELECT e.id FROM found e ${cursorSql ? `WHERE ${cursorSql}` : ''}
+           ORDER BY ${orderBy(sort, order)} LIMIT ${limit + 1}
+        )
+        SELECT t.total::text AS "foundTotal", r.*
+          FROM (SELECT count(*) AS total FROM found) t
+          LEFT JOIN LATERAL (
+            SELECT ${listColumns}, ${sortAliasSelect(sort)}
+              FROM page JOIN employees e ON e.id = page.id ${listJoins}
+          ) r ON true
+         ORDER BY ${orderByAlias(sort, order, 'r')}`;
+      const found = await this.db.query<Record<string, unknown>[]>(foundSql, p.values);
+      n = Number(found[0]?.foundTotal ?? 0);
+      // Если совпадений больше предела, они плотные — обычный обход индекса сортировки быстр.
+      rows =
+        n <= SEARCH_COUNT_LIMIT
+          ? found.filter(isListRow)
+          : await this.db.query<ListRow[]>(pageSql, p.values);
+    } else {
+      const [pageRows, countRows] = await Promise.all([
+        this.db.query<ListRow[]>(pageSql, p.values),
+        this.db.query<{ n: number }[]>(countSql, filterParams),
+      ]);
+      rows = pageRows;
+      n = countRows[0]?.n ?? 0;
+    }
 
     const hasMore = rows.length > limit;
     const page = rows.slice(0, limit);
@@ -285,7 +327,6 @@ export class EmployeesService {
               .map((k) => last[k] ?? ''),
           })
         : null;
-    const n = countRows[0]?.n ?? 0;
 
     await this.audit.recordSafely({
       action: 'EMPLOYEE_SEARCH',
@@ -598,4 +639,11 @@ export class EmployeesService {
       .set(key, JSON.stringify(result), 'EX', IDEMPOTENCY_TTL_SECONDS)
       .catch(() => undefined);
   }
+}
+
+type ListRow = EmployeeListItem & Record<string, string>;
+
+/** Строка страницы; при пустой странице LEFT JOIN даёт одну строку без анкеты. */
+function isListRow(row: Record<string, unknown>): row is ListRow {
+  return typeof row.id === 'string';
 }

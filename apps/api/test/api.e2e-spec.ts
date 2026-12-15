@@ -159,6 +159,25 @@ describe('Вход', () => {
     expect(attempts[5]!.body.code).toBe('RATE_LIMITED');
   });
 
+  it('лимит попыток входа считается только на маршруте входа', async () => {
+    const loginKeys = async () =>
+      (await stack.redis.executeCliCmd('KEYS', ['throttle:login:*'])).trim();
+    const { token } = await login('viewer');
+    await stack.redis.executeCliCmd('EVAL', [
+      "for _, k in ipairs(redis.call('KEYS', 'throttle:login:*')) do redis.call('DEL', k) end",
+      '0',
+    ]);
+    // Именованный лимит входа не должен заводиться на других маршрутах.
+    await request(http).get('/api/v1/health/live').expect(200);
+    await request(http)
+      .get('/api/v1/dictionaries')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(await loginKeys()).toBe('');
+    await request(http).post('/api/v1/auth/login').send({ username: 'ratelimit2', password: 'x' });
+    expect(await loginKeys()).not.toBe('');
+  });
+
   it('журнал аудита фиксирует входы', async () => {
     const rows = await stack.owner.query<{ action: string }[]>(
       `SELECT DISTINCT action FROM audit_log WHERE action LIKE 'LOGIN%'`,

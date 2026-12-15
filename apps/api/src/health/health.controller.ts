@@ -32,7 +32,7 @@ async function timed(
  */
 @ApiTags('Служебное')
 @Public()
-@SkipThrottle()
+@SkipThrottle({ default: true })
 @Controller('health')
 export class HealthController {
   constructor(

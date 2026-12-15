@@ -55,6 +55,8 @@ export const envSchema = z.object({
   /** Попыток входа в минуту: с одного адреса и на один логин (с любых адресов). */
   LOGIN_RATE_LIMIT_PER_IP: z.coerce.number().int().min(1).default(10),
   LOGIN_RATE_LIMIT_PER_USER: z.coerce.number().int().min(1).default(5),
+  /** Общий лимит запросов в минуту с одного адреса. */
+  RATE_LIMIT_PER_IP_PER_MINUTE: z.coerce.number().int().min(10).default(300),
 
   /** Каким прокси доверять заголовку X-Forwarded-For (nginx во внутренней сети). */
   TRUST_PROXY: z.string().default('loopback, uniquelocal'),

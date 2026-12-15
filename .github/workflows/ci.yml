@@ -68,7 +68,29 @@ jobs:
       - name: Проверка доступности через nginx
         run: |
           curl --fail --silent --show-error http://localhost:8080/ >/dev/null
-          curl --fail --silent --show-error http://localhost:8080/api/v1/health/live
+          curl --fail --silent --show-error http://localhost:8080/api/v1/health/ready
+
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Сквозные тесты в браузере (Playwright)
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @employee-registry/shared build
+          pnpm --filter @employee-registry/web exec playwright install --with-deps chromium
+          pnpm --filter @employee-registry/web test:e2e
+
+      - name: Отчёт Playwright при ошибке
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
 
       - name: Логи при ошибке
         if: failure()
