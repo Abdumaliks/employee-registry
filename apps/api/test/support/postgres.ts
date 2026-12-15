@@ -3,7 +3,7 @@
  * в одноразовом контейнере. Скрипт инициализации ролей — тот же, что в docker-compose.
  */
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import type { Env } from '../../src/config/env.js';
+import { loadEnv, type Env } from '../../src/config/env.js';
 
 export const OWNER = { user: 'registry_owner', password: 'owner-test-password' };
 export const APP_PASSWORD = 'app-test-password';
@@ -26,18 +26,16 @@ export async function startPostgres(): Promise<TestPostgres> {
     ])
     .start();
 
-  const env: Env = {
+  const env = loadEnv({
     NODE_ENV: 'test',
-    PORT: 3000,
     DB_HOST: container.getHost(),
-    DB_PORT: container.getPort(),
+    DB_PORT: String(container.getPort()),
     DB_NAME: 'employee_registry',
     DB_USER: 'registry_app',
     DB_PASSWORD: APP_PASSWORD,
     DB_MIGRATION_USER: OWNER.user,
     DB_MIGRATION_PASSWORD: OWNER.password,
-    DB_POOL_MAX: 5,
-    DB_STATEMENT_TIMEOUT_MS: 5_000,
-  };
+    DB_POOL_MAX: '5',
+  });
   return { container, env };
 }

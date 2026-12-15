@@ -3,6 +3,7 @@ export * from './dates.js';
 export * from './text.js';
 export * from './money.js';
 export * from './errors.js';
+export * from './auth.js';
 export * from './labor-law.js';
 export * from './dictionaries.js';
 export * from './validators/pinfl.js';

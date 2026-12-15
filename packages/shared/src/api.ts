@@ -7,3 +7,9 @@ export interface LivenessResponse {
   /** Время сервера в ISO 8601. */
   time: string;
 }
+
+/** Ответ проверки готовности: доступность зависимостей. */
+export interface ReadinessResponse {
+  status: 'ok' | 'degraded' | 'down';
+  checks: Record<string, { status: 'up' | 'down'; durationMs: number }>;
+}

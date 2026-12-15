@@ -1,7 +1,7 @@
 /**
  * Единый формат ошибок API (RFC 9457 «Problem Details for HTTP APIs»).
  * Один тип на сервере и на клиенте: интерфейс показывает ошибки по полям
- * под соответствующими полями формы.
+ * под соответствующими полями формы, а общие — по коду.
  */
 
 /** Ошибка конкретного поля. */
@@ -13,10 +13,36 @@ export interface FieldIssue {
   message: string;
 }
 
+/** Машиночитаемые коды ошибок и их сообщения по умолчанию. */
+export const ERROR_CODES = {
+  VALIDATION_FAILED: 'Проверьте правильность заполнения полей',
+  UNAUTHENTICATED: 'Требуется вход в систему',
+  INVALID_CREDENTIALS: 'Неверный логин или пароль',
+  ACCOUNT_LOCKED: 'Учётная запись временно заблокирована из-за неудачных попыток входа',
+  ACCOUNT_DISABLED: 'Учётная запись отключена. Обратитесь к администратору',
+  SESSION_EXPIRED: 'Сеанс завершён. Войдите снова',
+  PASSWORD_CHANGE_REQUIRED: 'Перед началом работы смените пароль',
+  WEAK_PASSWORD: 'Пароль не соответствует требованиям',
+  FORBIDDEN: 'Недостаточно прав для этого действия',
+  ORIGIN_MISMATCH: 'Запрос отклонён: недопустимый источник',
+  NOT_FOUND: 'Запрошенные данные не найдены',
+  DUPLICATE: 'Такая запись уже существует',
+  REFERENCE_NOT_FOUND: 'Значение не найдено в справочнике',
+  CONSTRAINT_VIOLATION: 'Данные не прошли контроль',
+  VERSION_CONFLICT: 'Анкета изменена другим пользователем',
+  PAYLOAD_TOO_LARGE: 'Слишком большой запрос',
+  MALFORMED_REQUEST: 'Некорректный формат запроса',
+  RATE_LIMITED: 'Слишком много запросов. Повторите немного позже',
+  SERVICE_UNAVAILABLE: 'Сервис временно недоступен. Повторите попытку',
+  INTERNAL_ERROR: 'Внутренняя ошибка сервера',
+} as const;
+
+export type ErrorCode = keyof typeof ERROR_CODES;
+
 export interface ApiProblem {
   status: number;
-  /** Машиночитаемый код ошибки, например 'VALIDATION_FAILED'. */
-  code: string;
+  /** Машиночитаемый код ошибки. */
+  code: ErrorCode;
   /** Сообщение для пользователя. */
   title: string;
   /** Ошибки по полям (для 400, 409, 422). */

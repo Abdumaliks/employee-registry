@@ -33,6 +33,9 @@ COPY --from=build --chown=node:node /out/package.json ./
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /repo/apps/api/dist ./dist
 
+# Каталог ключей подписи JWT: при первом запуске их создаёт сервис migrate.
+RUN mkdir -p /run/keys && chown node:node /run/keys
+
 # Не от root.
 USER node
 EXPOSE 3000

@@ -6,6 +6,7 @@
 import { loadEnv } from '../config/env.js';
 import { createDataSource } from './data-source.js';
 import { seedDemoEmployees } from './seed/seed-demo.js';
+import { seedDemoUsers } from './seed/seed-users.js';
 
 const env = loadEnv();
 const dataSource = createDataSource(env, 'migration');
@@ -20,6 +21,8 @@ try {
       : 'Новых миграций нет: схема актуальна\n',
   );
   if (process.env['SEED_DEMO'] === 'true') {
+    const users = await seedDemoUsers(dataSource);
+    if (users.length > 0) process.stdout.write(`Созданы демо-пользователи: ${users.join(', ')}\n`);
     const created = await seedDemoEmployees(dataSource);
     process.stdout.write(
       created > 0

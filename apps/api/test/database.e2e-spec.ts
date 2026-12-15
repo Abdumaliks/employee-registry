@@ -56,13 +56,14 @@ describe('База данных', () => {
   });
 
   describe('миграции и справочники', () => {
-    it('применены обе миграции', async () => {
+    it('применены все миграции', async () => {
       const rows = await owner.query<{ name: string }[]>(
         `SELECT name FROM schema_migrations ORDER BY id`,
       );
       expect(rows.map((r) => r.name)).toEqual([
         'InitSchema1765700000000',
         'ReferenceData1765700001000',
+        'AuditPartitionDefiner1765800000000',
       ]);
     });
 
@@ -85,6 +86,7 @@ describe('База данных', () => {
     });
 
     it('откат и повторное применение миграций проходят без ошибок', async () => {
+      await owner.undoLastMigration({ transaction: 'each' });
       await owner.undoLastMigration({ transaction: 'each' });
       await owner.undoLastMigration({ transaction: 'each' });
       await owner.runMigrations({ transaction: 'each' });
