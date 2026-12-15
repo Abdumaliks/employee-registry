@@ -29,10 +29,16 @@ async function choose(page: Page, field: string, text: string): Promise<void> {
     .click();
 }
 
+/**
+ * Дата вводится посимвольно, как это делает человек. Вставка всего значения сразу (fill)
+ * с последующим Enter роняет процесс WebKit в сборке Playwright; при вводе с клавиатуры
+ * и выборе в календаре этого нет.
+ */
 async function date(page: Page, field: string, value: string): Promise<void> {
   const input = page.locator(`#field-${field}`);
   await input.click();
-  await input.fill(value);
+  await input.fill('');
+  await input.pressSequentially(value);
   await input.press('Enter');
 }
 
@@ -166,9 +172,13 @@ test.describe('Кадровик', () => {
 
   test('ошибки формы видны сразу: сводка, счётчики разделов, текст под полем', async () => {
     await page.goto('/employees/new');
+    // Enter в поле не отправляет анкету — только кнопка.
+    await page.locator('#field-lastName').fill('Иванов');
+    await page.locator('#field-lastName').press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: 'Исправьте ошибки' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Сохранить анкету' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'Исправьте ошибки' })).toBeVisible();
-    await expect(page.getByText('Заполните поле «Фамилия»').first()).toBeVisible();
+    await expect(page.getByText('Заполните поле «Имя»').first()).toBeVisible();
     await expect(
       page.getByRole('navigation', { name: 'Разделы анкеты' }).getByText('А. Личные данные'),
     ).toBeVisible();

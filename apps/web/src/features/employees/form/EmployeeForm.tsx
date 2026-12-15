@@ -206,7 +206,17 @@ export function EmployeeForm(props: EmployeeFormProps) {
   return (
     <FormProvider {...methods}>
       <Form layout="vertical" component={false}>
-        <form noValidate onSubmit={(e) => void submit(e)} aria-label="Анкета сотрудника">
+        <form
+          noValidate
+          onSubmit={(e) => void submit(e)}
+          // Enter в поле не отправляет анкету: в форме на 68 полей это случайное нажатие —
+          // при создании оно показывало бы ошибки всей анкеты, при изменении — сохраняло её.
+          // Списки и календарь обрабатывают Enter сами (раньше, на своём элементе).
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
+          }}
+          aria-label="Анкета сотрудника"
+        >
           {showSummary && (
             <Alert
               type="error"
