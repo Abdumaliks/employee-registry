@@ -16,6 +16,12 @@
     ],
     "react/no-danger": "error",
     "typescript/consistent-type-imports": "error",
-    "react/react-in-jsx-scope": "off"
+    "react/react-in-jsx-scope": "off",
+    "import/no-unassigned-import": [
+      "error",
+      {
+        "allow": ["**/*.css", "dayjs/locale/*"]
+      }
+    ]
   }
 }
