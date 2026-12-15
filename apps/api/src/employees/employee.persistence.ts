@@ -7,6 +7,7 @@
  */
 import type { AddressData, EmployeeData } from '@employee-registry/shared';
 import type { Queryable } from '../dictionaries/load-dictionaries.js';
+import { queryRows } from '../database/sql.js';
 
 type Value = string | number | boolean | null;
 
@@ -95,7 +96,11 @@ async function insertAddress(
 }
 
 /** Дочерние строки анкеты: документ, адреса, образование, языки, контактные лица. */
-async function insertChildren(db: Queryable, employeeId: string, e: EmployeeData): Promise<void> {
+export async function insertChildren(
+  db: Queryable,
+  employeeId: string,
+  e: EmployeeData,
+): Promise<void> {
   const d = e.document;
   await db.query(
     `INSERT INTO employee_documents (employee_id, type_id, series, number, issue_date, expiry_date, issued_by)
@@ -171,4 +176,46 @@ export async function insertEmployee(
   if (!inserted) throw new Error('INSERT не вернул строку');
   await insertChildren(db, inserted.id, e);
   return inserted;
+}
+
+/**
+ * Изменяет анкету, если её версия не изменилась с момента чтения
+ * (оптимистичная блокировка). Вызывать внутри транзакции.
+ * Возвращает новую версию или null, если версия устарела либо анкеты нет.
+ *
+ * Дочерние строки заменяются целиком: удаляются и вставляются заново.
+ * Это просто и надёжно; у анкеты их единицы, а сама операция — в транзакции.
+ */
+export async function updateEmployee(
+  db: Queryable,
+  id: string,
+  expectedVersion: number,
+  e: EmployeeData,
+  userId: string | null,
+): Promise<{ version: number; personnelNumber: string } | null> {
+  const cols = employeeColumns(e);
+  const assignments = cols.map(([c], i) => `${c} = $${i + 1}`);
+  const values = [...cols.map(([, v]) => v), userId, id, expectedVersion];
+  const n = cols.length;
+  const rows = await queryRows<{ version: number; personnelNumber: string }>(
+    db,
+    `UPDATE employees
+        SET ${assignments.join(', ')}, updated_by = $${n + 1}, updated_at = now(), version = version + 1
+      WHERE id = $${n + 2} AND version = $${n + 3}
+      RETURNING version, personnel_number AS "personnelNumber"`,
+    values,
+  );
+  const updated = rows[0];
+  if (!updated) return null;
+  for (const table of [
+    'employee_documents',
+    'employee_addresses',
+    'employee_education',
+    'employee_languages',
+    'employee_emergency_contacts',
+  ]) {
+    await db.query(`DELETE FROM ${table} WHERE employee_id = $1`, [id]);
+  }
+  await insertChildren(db, id, e);
+  return updated;
 }

@@ -30,6 +30,7 @@ export const ERROR_CODES = {
   REFERENCE_NOT_FOUND: 'Значение не найдено в справочнике',
   CONSTRAINT_VIOLATION: 'Данные не прошли контроль',
   VERSION_CONFLICT: 'Анкета изменена другим пользователем',
+  PRECONDITION_REQUIRED: 'Не указана версия анкеты (заголовок If-Match)',
   PAYLOAD_TOO_LARGE: 'Слишком большой запрос',
   MALFORMED_REQUEST: 'Некорректный формат запроса',
   RATE_LIMITED: 'Слишком много запросов. Повторите немного позже',

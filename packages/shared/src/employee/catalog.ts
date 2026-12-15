@@ -265,7 +265,7 @@ export const EMPLOYEE_RULES: ControlRule[] = [
   },
   {
     id: 'S07',
-    title: 'Руководитель существует и не уволен',
+    title: 'Руководитель существует, не уволен и не подчинён самому сотруднику (нет цикла)',
     fields: ['managerId'],
     levels: ['api', 'db'],
     severity: 'error',

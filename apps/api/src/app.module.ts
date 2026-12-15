@@ -10,6 +10,7 @@ import { PermissionsGuard } from './common/security/permissions.guard.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { DictionariesModule } from './dictionaries/dictionaries.module.js';
+import { EmployeesModule } from './employees/employees.module.js';
 import { HealthModule } from './health/health.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { RedisThrottlerStorage } from './redis/throttler.storage.js';
@@ -35,6 +36,7 @@ import { RedisThrottlerStorage } from './redis/throttler.storage.js';
     AuditModule,
     AuthModule,
     DictionariesModule,
+    EmployeesModule,
     HealthModule,
   ],
   providers: [
