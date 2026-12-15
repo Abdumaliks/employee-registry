@@ -4,9 +4,8 @@
  * при соответствующем статусе (L19), звание — только состоящим на учёте (L25) и т. д.
  * Признаки берутся из справочников, а не из названий.
  */
-import { Button, Card, Divider, Select, Typography } from 'antd';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Button, Card, Divider, Typography } from 'antd';
+import { useEffect, type ReactNode } from 'react';
 import { useFieldArray, useWatch } from 'react-hook-form';
 import dayjs from 'dayjs';
 import {
@@ -14,11 +13,8 @@ import {
   formatMoneyRu,
   LABOR_LAW,
   type DictionarySet,
-  type EmployeeListItem,
-  type EmployeeSearchResult,
-  type EmployeeView,
 } from '@employee-registry/shared';
-import { api } from '../../../shared/api/http.ts';
+import { EmployeePicker } from '../EmployeePicker.tsx';
 import {
   dictionaryOptions,
   fieldId,
@@ -339,67 +335,21 @@ export function ContactsSection({ dict, unique }: SectionProps) {
 
 // ---------- Г. Трудоустройство ----------
 
-function personLabel(
-  i: Pick<EmployeeListItem, 'lastName' | 'firstName' | 'middleName' | 'personnelNumber'>,
-): string {
-  return `${i.lastName} ${i.firstName}${i.middleName ? ` ${i.middleName}` : ''} · ${i.personnelNumber}`;
-}
-
-/** Выбор руководителя: поиск работающих сотрудников по мере ввода, а не загрузка всего списка. */
+/** Руководитель: работающий сотрудник, не сам сотрудник (L21, S07). */
 function ManagerField({ employeeId }: { employeeId: string | null }) {
-  const { setValue, getValues, formState } = useEmployeeForm();
-  const [search, setSearch] = useState('');
+  const { setValue, formState } = useEmployeeForm();
   const current = useWatch<{ managerId: string | null }>({ name: 'managerId' });
-
-  const results = useQuery({
-    queryKey: ['manager-search', search],
-    queryFn: ({ signal }) =>
-      api.get<EmployeeSearchResult>('/employees', {
-        query: { q: search, isDismissed: false, limit: 20 },
-        signal,
-      }),
-    enabled: search.trim().length >= 2,
-    staleTime: 30_000,
-  });
-  const selected = useQuery({
-    queryKey: ['employee', current],
-    queryFn: ({ signal }) => api.get<EmployeeView>(`/employees/${current}`, { signal }),
-    enabled:
-      typeof current === 'string' && !(results.data?.items ?? []).some((i) => i.id === current),
-    staleTime: 60_000,
-  });
-
-  const options = (results.data?.items ?? [])
-    .filter((i) => i.id !== employeeId)
-    .map((i) => ({ value: i.id, label: personLabel(i) }));
-  if (current && selected.data && !options.some((o) => o.value === current)) {
-    options.unshift({
-      value: current,
-      label: personLabel({ ...selected.data.data, personnelNumber: selected.data.personnelNumber }),
-    });
-  }
   const error = formState.errors.managerId?.message;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <label htmlFor={fieldId('managerId')}>Руководитель</label>
-      <Select<string>
+      <EmployeePicker
         id={fieldId('managerId')}
-        showSearch={{ filterOption: false, onSearch: setSearch }}
-        value={current ?? undefined}
-        options={options}
-        onChange={(v) =>
-          setValue('managerId', v ?? null, {
-            shouldDirty: true,
-            shouldValidate: getValues('managerId') !== v,
-          })
-        }
-        allowClear
-        placeholder="Начните вводить ФИО или табельный номер"
-        loading={results.isFetching}
-        notFoundContent={search.length < 2 ? 'Введите хотя бы 2 символа' : 'Никого не найдено'}
-        status={error ? 'error' : undefined}
-        aria-invalid={Boolean(error)}
+        value={current ?? null}
+        onChange={(v) => setValue('managerId', v, { shouldDirty: true, shouldValidate: true })}
+        excludeId={employeeId}
+        activeOnly
+        invalid={Boolean(error)}
       />
       {error && <Typography.Text type="danger">{error}</Typography.Text>}
     </div>

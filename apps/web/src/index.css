@@ -7,3 +7,19 @@ body {
 [id^='field-'] {
   scroll-margin-top: 96px;
 }
+
+/* Печать анкеты: только содержимое, без меню, шапки и кнопок. */
+@media print {
+  body {
+    background: #fff;
+  }
+  .ant-layout-header,
+  .ant-layout-sider,
+  .no-print,
+  .ant-tabs-nav {
+    display: none !important;
+  }
+  .ant-layout-content {
+    padding: 0 !important;
+  }
+}

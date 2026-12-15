@@ -1,11 +1,14 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { RequireAuth, RequirePermission } from '../features/auth/guards.tsx';
 import { ChangePasswordPage } from '../pages/ChangePasswordPage.tsx';
-import { EmployeeCreatePage } from '../pages/EmployeeCreatePage.tsx';
-import { EmployeeEditPage } from '../pages/EmployeeEditPage.tsx';
-import { EmployeesListPage } from '../pages/EmployeesListPage.tsx';
-import { EmployeeViewPage } from '../pages/EmployeeViewPage.tsx';
 import { NotFoundPage } from '../pages/ErrorPages.tsx';
+import {
+  EmployeeCreatePage,
+  EmployeeEditPage,
+  EmployeesListPage,
+  EmployeeViewPage,
+  Lazy,
+} from './lazy-pages.tsx';
 import { LoginPage } from '../pages/LoginPage.tsx';
 import { AppLayout } from './AppLayout.tsx';
 import { RouteErrorBoundary } from './RouteErrorBoundary.tsx';
@@ -21,21 +24,39 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { index: true, element: <Navigate to="/employees" replace /> },
-          { path: '/employees', element: <EmployeesListPage /> },
+          {
+            path: '/employees',
+            element: (
+              <Lazy>
+                <EmployeesListPage />
+              </Lazy>
+            ),
+          },
           {
             path: '/employees/new',
             element: (
               <RequirePermission permission="employees:write">
-                <EmployeeCreatePage />
+                <Lazy>
+                  <EmployeeCreatePage />
+                </Lazy>
               </RequirePermission>
             ),
           },
-          { path: '/employees/:id', element: <EmployeeViewPage /> },
+          {
+            path: '/employees/:id',
+            element: (
+              <Lazy>
+                <EmployeeViewPage />
+              </Lazy>
+            ),
+          },
           {
             path: '/employees/:id/edit',
             element: (
               <RequirePermission permission="employees:write">
-                <EmployeeEditPage />
+                <Lazy>
+                  <EmployeeEditPage />
+                </Lazy>
               </RequirePermission>
             ),
           },
