@@ -29,6 +29,7 @@ import {
   type SortDirection,
   type TextConditions,
 } from './funnel-logic.ts';
+import { TextSearch } from './TextSearch.tsx';
 import { ValueList, type ValueListDraft } from './ValueList.tsx';
 import './funnel.css';
 
@@ -59,6 +60,12 @@ export interface ColumnFunnelProps {
     checked: readonly string[] | null;
     onApply: (checked: string[] | null) => void;
   };
+  /**
+   * Поле «Поиск» вместо списка значений — для колонки, значения которой не загружены
+   * (их листает сервер): применяет условие «содержит». value — текущее «содержит» или ''.
+   * Пустое поле при стоящем поиске снимает его. Со списком значений не показывается.
+   */
+  search?: { value: string; minLength: number; onApply: (value: string) => void };
   close: () => void;
 }
 
@@ -501,6 +508,22 @@ export function ColumnFunnel(props: ColumnFunnelProps) {
               Отмена
             </Button>
           </div>
+        </>
+      )}
+      {!props.values && props.search && (
+        <>
+          <Hr />
+          <TextSearch
+            value={props.search.value}
+            minLength={props.search.minLength}
+            onApply={(v) => {
+              const search = props.search;
+              // Пустое поле без стоящего поиска — менять нечего (другое условие не трогаем).
+              if (!search || (!v && !search.value)) close();
+              else done(() => search.onApply(v));
+            }}
+            onCancel={close}
+          />
         </>
       )}
     </>
