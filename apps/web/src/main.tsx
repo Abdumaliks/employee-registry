@@ -10,6 +10,7 @@ import './index.css';
 import { router } from './app/router.tsx';
 import { AuthProvider } from './features/auth/auth-context.tsx';
 import { ApiError } from './shared/api/http.ts';
+import { OverflowTooltip } from './shared/ui/overflow-tooltip/OverflowTooltip.tsx';
 import {
   COLOR_PRIMARY,
   COLOR_TEXT_MUTED,
@@ -72,6 +73,7 @@ createRoot(root).render(
       }}
     >
       <AntApp>
+        <OverflowTooltip />
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <RouterProvider router={router} />

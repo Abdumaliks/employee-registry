@@ -14,22 +14,13 @@ export function OrDash({ value }: { value: ReactNode }) {
 
 /**
  * Ячейка в две строки: главное (600, в одну строку, «…» и полный текст в подсказке) и подстрока
- * (12px, приглушённая; в компактной плотности скрыта).
+ * (12px, приглушённая; в компактной плотности скрыта). Подсказку для обрезанного текста — и главного,
+ * и подстроки — показывает общий OverflowTooltip.
  */
-export function CellText({
-  main,
-  sub,
-  title,
-}: {
-  main: ReactNode;
-  sub?: ReactNode;
-  title?: string;
-}) {
+export function CellText({ main, sub }: { main: ReactNode; sub?: ReactNode }) {
   return (
     <>
-      <span className="er-cell-main" title={title ?? (typeof main === 'string' ? main : undefined)}>
-        {main}
-      </span>
+      <span className="er-cell-main">{main}</span>
       {sub ? <span className="er-cell-sub">{sub}</span> : null}
     </>
   );

@@ -1,4 +1,4 @@
-import { Button, Drawer, Dropdown, Grid, Layout, Menu } from 'antd';
+import { Button, Drawer, Dropdown, Grid, Layout, Menu, Tooltip } from 'antd';
 import {
   ChevronDown,
   CircleUserRound,
@@ -72,14 +72,16 @@ export function AppLayout() {
       <Layout.Header className="er-app-header">
         <div className="er-app-header-start">
           {!wide && (
-            <Button
-              type="text"
-              className="er-app-menu-button"
-              icon={<MenuIcon size={20} aria-hidden />}
-              aria-label="Разделы"
-              aria-expanded={drawerOpen}
-              onClick={() => setDrawerOpen(true)}
-            />
+            <Tooltip title="Разделы" placement="bottomLeft">
+              <Button
+                type="text"
+                className="er-app-menu-button"
+                icon={<MenuIcon size={20} aria-hidden />}
+                aria-label="Разделы"
+                aria-expanded={drawerOpen}
+                onClick={() => setDrawerOpen(true)}
+              />
+            </Tooltip>
           )}
           <Link to="/employees" className="er-app-brand">
             <AppLogo />

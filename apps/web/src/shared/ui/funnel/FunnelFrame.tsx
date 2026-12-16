@@ -1,4 +1,7 @@
+import { Tooltip } from 'antd';
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
+
+const RESIZE_HINT = 'Потяните, чтобы изменить размер; двойной щелчок — исходный размер';
 
 /** Воронка в шапке: знак воронки, а когда отмечены значения — их число вместо него. */
 export function FunnelIcon({
@@ -113,27 +116,28 @@ export function FunnelFrame({ title, children }: { title: string; children: Reac
     >
       <p className="xf-title">{title}</p>
       {children}
-      <span
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label="Потяните, чтобы изменить размер; двойной щелчок — исходный размер"
-        title="Потяните, чтобы изменить размер; двойной щелчок — исходный размер"
-        className="xf-resize"
-        onPointerDown={startResize}
-        onDoubleClick={() => {
-          setSize(null);
-          writeSize(null);
-        }}
-      >
-        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden>
-          <path
-            d="M9 1 1 9M9 5 5 9"
-            stroke="currentColor"
-            strokeWidth="1.2"
-            strokeLinecap="round"
-          />
-        </svg>
-      </span>
+      <Tooltip title={RESIZE_HINT} placement="right" mouseEnterDelay={0.5}>
+        <span
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label={RESIZE_HINT}
+          className="xf-resize"
+          onPointerDown={startResize}
+          onDoubleClick={() => {
+            setSize(null);
+            writeSize(null);
+          }}
+        >
+          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden>
+            <path
+              d="M9 1 1 9M9 5 5 9"
+              stroke="currentColor"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </span>
+      </Tooltip>
     </div>
   );
 }
