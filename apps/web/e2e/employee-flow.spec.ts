@@ -148,7 +148,7 @@ test.describe('Кадровик', () => {
     await page.getByRole('link', { name: 'Анкеты сотрудников' }).first().click();
     await page.getByLabel('Быстрый поиск').fill(run.lastName);
     await expect(page.getByRole('link', { name: new RegExp(run.lastName) })).toBeVisible();
-    await expect(page.getByText(/Найдено 1 ·/)).toBeVisible();
+    await expect(page.getByText('Показано 1–1 из 1')).toBeVisible();
 
     // ---------- Изменение ----------
     await page.getByRole('link', { name: new RegExp(run.lastName) }).click();

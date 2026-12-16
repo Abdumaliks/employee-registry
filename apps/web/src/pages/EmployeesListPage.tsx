@@ -1,4 +1,4 @@
-import { Alert, Button, Input, Select, Space, Table, Tag, Typography, type TableProps } from 'antd';
+import { Button, ConfigProvider, Input, Space, Tag, Typography } from 'antd';
 import type { SortOrder } from 'antd/es/table/interface';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -26,6 +26,11 @@ import {
   type FilterValues,
 } from '../features/employees/search/filter-params.ts';
 import { api, ApiError } from '../shared/api/http.ts';
+import { OrDash, PersonCell } from '../shared/ui/table/cells.tsx';
+import { col } from '../shared/ui/table/columns.ts';
+import { DataTable, TableFooter, type DataColumn } from '../shared/ui/table/DataTable.tsx';
+import { useTableLayout } from '../shared/ui/table/table-state.ts';
+import { TableTools } from '../shared/ui/table/TableTools.tsx';
 
 const PAGE_SIZES = [20, 50, 100];
 /** Столбцы таблицы, по которым можно сортировать, -> ключ сортировки API. */
@@ -39,6 +44,28 @@ const SORTABLE: Record<string, EmployeeSortKey | undefined> = {
 function isSortKey(value: string | null): value is EmployeeSortKey {
   return (SORT_KEYS as readonly string[]).includes(value ?? '');
 }
+
+/** Анкета, которую открывали из списка последней: после «Назад» строка подсвечена. */
+const LAST_OPENED_KEY = 'employees:last-opened';
+
+function readLastOpened(): string | null {
+  try {
+    return sessionStorage.getItem(LAST_OPENED_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function rememberOpened(id: string): void {
+  try {
+    sessionStorage.setItem(LAST_OPENED_KEY, id);
+  } catch {
+    // Без хранилища подсветка просто не появится.
+  }
+}
+
+/** Пустой ответ сервера (нет должности у уволенного и т. п.) — серое «—». */
+const textOrDash = (value: string | null | undefined) => <OrDash value={value} />;
 
 /**
  * Список анкет с быстрым и расширенным поиском.
@@ -126,67 +153,108 @@ export function EmployeesListPage() {
   const activeFilters = FILTERS.filter((f) => isActive(f, filters));
   const page = cursors.length + 1;
   const items = result.data?.items ?? [];
-  const from = items.length ? (page - 1) * limit + 1 : 0;
+  const [lastOpened, setLastOpened] = useState(readLastOpened);
+  const open = (id: string) => {
+    rememberOpened(id);
+    setLastOpened(id);
+  };
 
-  const baseColumns: NonNullable<TableProps<EmployeeListItem>['columns']> = [
+  const baseColumns: DataColumn<EmployeeListItem>[] = [
     {
-      title: 'Таб. №',
-      dataIndex: 'personnelNumber',
-      key: 'personnelNumber',
-      width: 100,
-      sorter: true,
-    },
-    {
+      ...col.person,
+      width: 240,
       title: 'ФИО',
       key: 'fullName',
+      fixed: 'left',
+      hideable: false,
       sorter: true,
       render: (_, r) => (
-        <Link to={`/employees/${r.id}`} style={{ fontWeight: 500 }}>
-          {r.lastName} {r.firstName} {r.middleName}
-        </Link>
+        <PersonCell
+          avatar={[r.lastName, r.firstName]}
+          name={
+            <Link to={`/employees/${r.id}`} onClick={() => open(r.id)}>
+              {r.lastName} {r.firstName} {r.middleName}
+            </Link>
+          }
+          sub={r.mobilePhone ? formatUzPhone(r.mobilePhone) : undefined}
+        />
       ),
     },
     {
+      ...col.code,
+      width: 90,
+      title: 'Таб. №',
+      dataIndex: 'personnelNumber',
+      key: 'personnelNumber',
+      sorter: true,
+      render: (v: string) => <span className="er-cell-num">{v}</span>,
+    },
+    {
+      ...col.date,
+      width: 136,
       title: 'Дата рождения',
       dataIndex: 'birthDate',
       key: 'birthDate',
-      width: 140,
       sorter: true,
-      render: formatDateRu,
+      render: (v: string) => <OrDash value={v ? formatDateRu(v) : null} />,
     },
-    { title: 'Должность', dataIndex: 'positionName', key: 'positionName' },
-    { title: 'Подразделение', dataIndex: 'departmentName', key: 'departmentName' },
     {
+      ...col.text,
+      width: 160,
+      title: 'Должность',
+      dataIndex: 'positionName',
+      key: 'positionName',
+      render: textOrDash,
+    },
+    {
+      ...col.text,
+      width: 170,
+      title: 'Подразделение',
+      dataIndex: 'departmentName',
+      key: 'departmentName',
+      render: textOrDash,
+    },
+    {
+      ...col.date,
+      width: 124,
       title: 'Дата приёма',
       dataIndex: 'hireDate',
       key: 'hireDate',
-      width: 130,
       sorter: true,
-      render: formatDateRu,
+      render: (v: string) => <OrDash value={v ? formatDateRu(v) : null} />,
     },
     {
+      ...col.status,
+      width: 130,
       title: 'Статус',
       key: 'status',
-      width: 150,
       render: (_, r) => (
-        <Tag color={r.isDismissed ? 'default' : r.statusName === 'Работает' ? 'green' : 'blue'}>
+        <Tag
+          color={r.isDismissed ? 'default' : r.statusName === 'Работает' ? 'green' : 'blue'}
+          style={{ marginInlineEnd: 0 }}
+        >
           {r.statusName}
         </Tag>
       ),
     },
     {
+      ...col.phone,
       title: 'Телефон',
       dataIndex: 'mobilePhone',
       key: 'mobilePhone',
-      width: 170,
-      render: formatUzPhone,
+      // Телефон уже стоит под ФИО; отдельной колонкой — для компактной плотности, где подстрок нет.
+      defaultHidden: true,
+      render: (v: string | null) => <OrDash value={v ? formatUzPhone(v) : null} />,
     },
   ];
   const columns = baseColumns.map((c) => {
-    const key = SORTABLE[String(c.key)];
+    const key = SORTABLE[c.key];
     const sortOrder: SortOrder = key === sort ? (order === 'asc' ? 'ascend' : 'descend') : null;
     return key ? { ...c, sortOrder } : c;
   });
+  const layout = useTableLayout('employees', columns);
+  const total = result.data?.total;
+  const hasFilters = q !== '' || activeFilters.length > 0;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -196,42 +264,24 @@ export function EmployeesListPage() {
           justifyContent: 'space-between',
           gap: 16,
           flexWrap: 'wrap',
-          alignItems: 'flex-end',
+          alignItems: 'center',
         }}
       >
-        <div>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            Анкеты сотрудников
-          </Typography.Title>
-          <Typography.Text type="secondary" aria-live="polite">
-            {result.data
-              ? result.data.total.value === 0
-                ? 'Ничего не найдено'
-                : `Найдено ${result.data.total.exact ? '' : 'более '}${result.data.total.value.toLocaleString('ru-RU')} · показаны ${from}–${from + items.length - 1}`
-              : 'Загрузка…'}
-          </Typography.Text>
-        </div>
+        <Typography.Title level={3} style={{ margin: 0 }}>
+          Анкеты сотрудников
+        </Typography.Title>
         {can('employees:write') && (
           <Link to="/employees/new">
-            <Button type="primary" size="large">
-              + Новая анкета
-            </Button>
+            <Button type="primary">+ Новая анкета</Button>
           </Link>
         )}
       </div>
 
-      <div
-        style={{
-          background: '#fff',
-          borderRadius: 8,
-          padding: 16,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+      {/* Тулбар над таблицей, как в sarbon: поиск первым · фильтры · инструменты таблицы справа; 36px. */}
+      <ConfigProvider theme={{ token: { controlHeight: 36 } }}>
+        <div className="er-toolbar">
           <Input.Search
+            className="er-toolbar-search"
             value={quick}
             onChange={(e) => setQuick(e.target.value)}
             onSearch={(v) => {
@@ -239,65 +289,90 @@ export function EmployeesListPage() {
             }}
             placeholder="ФИО, табельный номер, ПИНФЛ или телефон"
             allowClear
-            size="large"
-            style={{ flex: '1 1 360px' }}
             aria-label="Быстрый поиск"
           />
-          {isQuickSearchTooShort(quick) && (
-            <Typography.Text type="secondary" style={{ alignSelf: 'center' }}>
-              {QUICK_SEARCH_TOO_SHORT}
-            </Typography.Text>
-          )}
-          <Button size="large" onClick={() => setDrawerOpen(true)}>
+          <Button onClick={() => setDrawerOpen(true)}>
             Расширенный поиск{activeFilters.length > 0 ? ` · ${activeFilters.length}` : ''}
           </Button>
+          {isQuickSearchTooShort(quick) && (
+            <Typography.Text type="secondary">{QUICK_SEARCH_TOO_SHORT}</Typography.Text>
+          )}
+          <TableTools layout={layout} />
         </div>
-        {activeFilters.length > 0 && (
-          <Space wrap size={[8, 8]}>
-            {activeFilters.map((f) => (
-              <Tag
-                key={f.name}
-                color="geekblue"
-                closable
-                closeIcon={<span aria-label={`Убрать фильтр «${f.label}»`}>✕</span>}
-                onClose={() => update(Object.fromEntries(paramNames(f).map((p) => [p, null])))}
-              >
-                {f.label}: {describeFilter(f, filters, lookup)}
-              </Tag>
-            ))}
-            <Button type="link" size="small" onClick={() => applyFilters({})}>
-              Сбросить всё
-            </Button>
-          </Space>
-        )}
-      </div>
+      </ConfigProvider>
 
-      {result.error && (
-        <Alert
-          type="error"
-          showIcon
-          title={
-            result.error instanceof ApiError ? result.error.message : 'Не удалось выполнить поиск'
-          }
-          description={
-            result.error instanceof ApiError && result.error.errors.length > 0
-              ? result.error.errors.map((e) => e.message).join('. ')
-              : undefined
-          }
-          action={<Button onClick={() => void result.refetch()}>Повторить</Button>}
-        />
+      {activeFilters.length > 0 && (
+        <Space wrap size={[8, 8]}>
+          {activeFilters.map((f) => (
+            <Tag
+              key={f.name}
+              color="geekblue"
+              closable
+              closeIcon={<span aria-label={`Убрать фильтр «${f.label}»`}>✕</span>}
+              onClose={() => update(Object.fromEntries(paramNames(f).map((p) => [p, null])))}
+              style={{ marginInlineEnd: 0 }}
+            >
+              {f.label}: {describeFilter(f, filters, lookup)}
+            </Tag>
+          ))}
+          <Button type="link" size="small" onClick={() => applyFilters({})}>
+            Сбросить всё
+          </Button>
+        </Space>
       )}
 
-      <Table<EmployeeListItem>
-        rowKey="id"
+      <DataTable<EmployeeListItem>
+        label="Анкеты сотрудников"
+        layout={layout}
+        rowKey={(r) => r.id}
         columns={columns}
         dataSource={items}
-        loading={result.isFetching}
-        pagination={false}
-        scroll={{ x: 1100 }}
-        locale={{
-          emptyText: result.isLoading ? 'Загрузка…' : 'Ничего не найдено. Измените условия поиска',
-        }}
+        loading={result.isPending}
+        refreshing={result.isFetching}
+        rowNumberOffset={(page - 1) * limit}
+        error={
+          result.error
+            ? {
+                title:
+                  result.error instanceof ApiError
+                    ? result.error.message
+                    : 'Не удалось выполнить поиск',
+                hint:
+                  result.error instanceof ApiError && result.error.errors.length > 0
+                    ? result.error.errors.map((e) => e.message).join('. ')
+                    : undefined,
+                onRetry: () => void result.refetch(),
+              }
+            : null
+        }
+        empty={
+          hasFilters
+            ? {
+                title: 'Ничего не найдено',
+                hint: 'Измените условия поиска или сбросьте фильтры',
+                action: (
+                  <Button
+                    onClick={() => {
+                      setQuick('');
+                      applyFilters({});
+                      update({ q: null });
+                    }}
+                  >
+                    Сбросить фильтры
+                  </Button>
+                ),
+              }
+            : {
+                title: 'Анкет пока нет',
+                hint: 'Здесь появятся анкеты сотрудников',
+                action: can('employees:write') ? (
+                  <Link to="/employees/new">
+                    <Button type="primary">+ Новая анкета</Button>
+                  </Link>
+                ) : undefined,
+              }
+        }
+        isRowLast={(r) => r.id === lastOpened}
         onChange={(_p, _f, sorter) => {
           const s = Array.isArray(sorter) ? sorter[0] : sorter;
           const key = SORTABLE[String(s?.columnKey)];
@@ -308,44 +383,35 @@ export function EmployeesListPage() {
           });
         }}
         onRow={(r) => ({
-          onDoubleClick: () => void navigate(`/employees/${r.id}`),
+          onDoubleClick: () => {
+            open(r.id);
+            void navigate(`/employees/${r.id}`);
+          },
         })}
-      />
-
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 12,
-          flexWrap: 'wrap',
-        }}
-      >
-        <Typography.Text type="secondary">Страница {page}</Typography.Text>
-        <Space wrap>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            На странице
-            <Select<number>
-              value={limit}
-              onChange={(v) => update({ limit: v === SEARCH_DEFAULT_LIMIT ? null : String(v) })}
-              options={PAGE_SIZES.map((n) => ({ value: n, label: String(n) }))}
-              style={{ width: 80 }}
-            />
-          </label>
-          <Button disabled={cursors.length === 0} onClick={() => setCursors((c) => c.slice(0, -1))}>
-            ← Назад
-          </Button>
-          <Button
-            disabled={!result.data?.nextCursor}
-            onClick={() => {
-              const next = result.data?.nextCursor;
-              if (next) setCursors((c) => [...c, next]);
+        footer={
+          <TableFooter
+            page={page}
+            pageSize={limit}
+            total={total?.value ?? 0}
+            totalExact={total?.exact ?? true}
+            pageItems={items.length}
+            pageSizeOptions={PAGE_SIZES}
+            onPageSizeChange={(v) =>
+              update({ limit: v === SEARCH_DEFAULT_LIMIT ? null : String(v) })
+            }
+            navigation={{
+              kind: 'cursor',
+              hasPrev: cursors.length > 0,
+              hasNext: Boolean(result.data?.nextCursor),
+              onPrev: () => setCursors((c) => c.slice(0, -1)),
+              onNext: () => {
+                const next = result.data?.nextCursor;
+                if (next) setCursors((c) => [...c, next]);
+              },
             }}
-          >
-            Далее →
-          </Button>
-        </Space>
-      </div>
+          />
+        }
+      />
 
       <AdvancedSearch
         open={drawerOpen}

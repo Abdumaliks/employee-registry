@@ -132,6 +132,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@ant-design/icons':
+        specifier: 6.3.4
+        version: 6.3.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@employee-registry/shared':
         specifier: workspace:*
         version: link:../../packages/shared
