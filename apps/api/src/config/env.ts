@@ -58,8 +58,25 @@ export const envSchema = z.object({
   /** Общий лимит запросов в минуту с одного адреса. */
   RATE_LIMIT_PER_IP_PER_MINUTE: z.coerce.number().int().min(10).default(300),
 
-  /** Каким прокси доверять заголовку X-Forwarded-For (nginx во внутренней сети). */
-  TRUST_PROXY: z.string().default('loopback, uniquelocal'),
+  /**
+   * Каким прокси доверять заголовку X-Forwarded-For — значение 'trust proxy' в Express.
+   *
+   * Число — сколько прокси стоит перед API (docker-compose.yml: 1 — nginx; на VPS: 2 — Caddy и nginx).
+   * Адрес клиента — тот, что дописал крайний из них; всё, что левее, прислал клиент, и этому
+   * не верим. Подсети (например, uniquelocal) не годятся: в сети организации клиенты сами
+   * в частных подсетях, и их поддельный X-Forwarded-For принимался бы за адрес — лимиты
+   * запросов и входа обходились бы, а в журнал аудита писался бы чужой адрес.
+   *
+   * Иначе — список адресов и подсетей через запятую. По умолчанию — только loopback
+   * (локальный запуск без прокси).
+   */
+  TRUST_PROXY: z
+    .string()
+    .trim()
+    .min(1)
+    .default('loopback')
+    // Express считает прокси по числу, только если это число, а не строка: '1' он принял бы за адрес.
+    .transform((v): string | number => (/^\d+$/.test(v) ? Number(v) : v)),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   /** Документация API (Swagger UI) по адресу /api/docs. */
   SWAGGER_ENABLED: z
