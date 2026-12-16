@@ -47,6 +47,8 @@ import {
 } from '../shared/ui/table/TableTools.tsx';
 
 const PAGE_SIZES = [20, 50, 100];
+/** Строк в превью листа в окне выгрузки (столько же показывает само окно). */
+const EXPORT_PREVIEW_ROWS = 6;
 /** Столбцы таблицы, по которым можно сортировать, -> ключ сортировки API. */
 const SORTABLE: Record<string, EmployeeSortKey | undefined> = {
   fullName: 'lastName',
@@ -183,6 +185,17 @@ export function EmployeesListPage() {
     onChange: update,
   });
   const page = cursors.length + 1;
+  // Превью листа Excel — первые строки ФАЙЛА, а не страницы на экране: файл всегда начинается с первой
+  // найденной анкеты. На первой странице они уже загружены; на дальних — отдельный короткий запрос.
+  const previewQuery = useQuery({
+    queryKey: ['employees-export-preview', searchKey],
+    queryFn: ({ signal }) =>
+      api.get<EmployeeSearchResult>('/employees', {
+        query: { ...searchQuery, limit: EXPORT_PREVIEW_ROWS },
+        signal,
+      }),
+    enabled: exportOpen && page > 1,
+  });
   const items = result.data?.items ?? [];
   const total = result.data?.total;
   const hasFilters = q !== '' || filterFields.some((f) => f.active);
@@ -494,7 +507,7 @@ export function EmployeesListPage() {
           title="Выгрузка анкет в Excel"
           columns={exportColumns}
           screenKeys={exportColumns.filter((c) => !layout.hidden.has(c.key)).map((c) => c.key)}
-          previewRows={items}
+          previewRows={page === 1 ? items : (previewQuery.data?.items ?? [])}
           rowCount={total?.value ?? null}
           rowCountExact={total?.exact ?? true}
           limit={EMPLOYEE_EXPORT_LIMIT}
