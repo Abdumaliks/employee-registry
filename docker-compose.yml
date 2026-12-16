@@ -137,6 +137,10 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       RATE_LIMIT_PER_IP_PER_MINUTE: ${RATE_LIMIT_PER_IP_PER_MINUTE:-300}
+      # Сколько прокси перед API: адрес клиента для лимитов и журнала берётся из X-Forwarded-For,
+      # который дописал крайний из них. Здесь один — nginx (web). Если перед nginx стоит ещё
+      # балансировщик организации, задайте TRUST_PROXY=2 в .env.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
     volumes:
       - jwtkeys:/run/keys:ro
     depends_on:
