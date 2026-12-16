@@ -1,12 +1,13 @@
 /**
- * Применяет миграции (и при SEED_DEMO=true — демо-данные) и завершается. Запускается отдельным шагом перед стартом API
+ * Применяет миграции, создаёт первого администратора (INITIAL_ADMIN_PASSWORD, если пользователей нет),
+ * при SEED_DEMO=true — демо-данные, и завершается. Запускается отдельным шагом перед стартом API
  * (сервис migrate в docker-compose) от имени владельца схемы.
  *   node dist/database/migrate.js
  */
 import { loadEnv } from '../config/env.js';
 import { createDataSource } from './data-source.js';
 import { seedDemoEmployees } from './seed/seed-demo.js';
-import { seedDemoUsers } from './seed/seed-users.js';
+import { seedDemoUsers, seedInitialAdmin, syncDemoUsers } from './seed/seed-users.js';
 
 const env = loadEnv();
 const dataSource = createDataSource(env, 'migration');
@@ -20,9 +21,18 @@ try {
       ? `Применены миграции: ${names.join(', ')}\n`
       : 'Новых миграций нет: схема актуальна\n',
   );
+  const admin = await seedInitialAdmin(dataSource);
+  if (admin) process.stdout.write(`Создан первый администратор: ${admin} (временный пароль)\n`);
   if (process.env['SEED_DEMO'] === 'true') {
     const users = await seedDemoUsers(dataSource);
     if (users.length > 0) process.stdout.write(`Созданы демо-пользователи: ${users.join(', ')}\n`);
+    if (process.env['DEMO_PASSWORDS_SYNC'] === 'true') {
+      const restored = await syncDemoUsers(dataSource);
+      if (restored.length > 0)
+        process.stdout.write(
+          `Демо-пользователи возвращены к паролям стенда: ${restored.join(', ')}\n`,
+        );
+    }
     const created = await seedDemoEmployees(dataSource);
     process.stdout.write(
       created > 0
