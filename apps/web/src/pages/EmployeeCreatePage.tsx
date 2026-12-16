@@ -1,4 +1,4 @@
-import { Alert, Breadcrumb, Typography } from 'antd';
+import { Alert, Breadcrumb } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { EmployeeSaveResult } from '@employee-registry/shared';
@@ -7,6 +7,7 @@ import { emptyEmployee } from '../features/employees/form/empty-employee.ts';
 import { EmployeeForm } from '../features/employees/form/EmployeeForm.tsx';
 import { api } from '../shared/api/http.ts';
 import { FullPageSpinner } from '../shared/ui/FullPageSpinner.tsx';
+import { PageTitle } from '../shared/ui/PageTitle.tsx';
 
 export function EmployeeCreatePage() {
   const navigate = useNavigate();
@@ -37,9 +38,7 @@ export function EmployeeCreatePage() {
           { title: 'Новая анкета' },
         ]}
       />
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Новая анкета
-      </Typography.Title>
+      <PageTitle>Новая анкета</PageTitle>
       <EmployeeForm
         dict={dictionaries}
         lookup={lookup}

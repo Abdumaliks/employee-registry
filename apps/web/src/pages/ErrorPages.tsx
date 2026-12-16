@@ -1,16 +1,31 @@
 import { Button, Result } from 'antd';
-import { Link } from 'react-router';
+import { Lock, SearchX, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { LinkButton } from '../shared/ui/LinkButton.tsx';
+
+/** Значок служебной страницы: иконка lucide в мягком круге — в стиле остального интерфейса. */
+function StateIcon({ icon: Icon, tone }: { icon: LucideIcon; tone: 'neutral' | 'danger' }) {
+  return (
+    <span className={`er-state-icon er-state-icon-${tone}`} aria-hidden>
+      <Icon size={36} strokeWidth={1.75} />
+    </span>
+  );
+}
+
+/** Заголовок служебной страницы — <h1>: другого заголовка на ней нет. */
+function StateTitle({ children }: { children: string }) {
+  return <h1 className="er-state-title">{children}</h1>;
+}
 
 export function ForbiddenPage() {
   return (
     <Result
-      status="403"
-      title="Недостаточно прав"
+      icon={<StateIcon icon={Lock} tone="neutral" />}
+      title={<StateTitle>Недостаточно прав</StateTitle>}
       subTitle="У вашей роли нет доступа к этой странице. Если доступ нужен для работы, обратитесь к администратору."
       extra={
-        <Link to="/employees">
-          <Button type="primary">К списку анкет</Button>
-        </Link>
+        <LinkButton to="/employees" type="primary">
+          К списку анкет
+        </LinkButton>
       }
     />
   );
@@ -19,13 +34,13 @@ export function ForbiddenPage() {
 export function NotFoundPage() {
   return (
     <Result
-      status="404"
-      title="Страница не найдена"
+      icon={<StateIcon icon={SearchX} tone="neutral" />}
+      title={<StateTitle>Страница не найдена</StateTitle>}
       subTitle="Возможно, ссылка устарела или в адресе опечатка."
       extra={
-        <Link to="/employees">
-          <Button type="primary">К списку анкет</Button>
-        </Link>
+        <LinkButton to="/employees" type="primary">
+          К списку анкет
+        </LinkButton>
       }
     />
   );
@@ -34,8 +49,8 @@ export function NotFoundPage() {
 export function ErrorFallback({ onRetry }: { onRetry: () => void }) {
   return (
     <Result
-      status="500"
-      title="Что-то пошло не так"
+      icon={<StateIcon icon={TriangleAlert} tone="danger" />}
+      title={<StateTitle>Что-то пошло не так</StateTitle>}
       subTitle="Страница не смогла отобразиться. Введённые данные на других вкладках не пострадали."
       extra={
         <Button type="primary" onClick={onRetry}>

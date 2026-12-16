@@ -23,7 +23,7 @@ export function withFunnel<T>(column: ColumnType<T>, funnel: FunnelConfig | null
     // а Ant Design без filteredValue помнит состояние фильтров с первой отрисовки.
     filtered: funnel.active,
     filteredValue: funnel.active ? ['active'] : null,
-    filterIcon: () => <FunnelIcon active={funnel.active} count={funnel.count} />,
+    filterIcon: () => <FunnelIcon active={funnel.active} count={funnel.count} label={title} />,
     filterDropdown: ({ close }) => <ColumnFunnel {...funnel} title={title} close={close} />,
     filterDropdownProps: { placement: 'bottomLeft', destroyOnHidden: true },
   };

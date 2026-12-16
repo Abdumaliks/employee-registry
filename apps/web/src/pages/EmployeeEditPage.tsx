@@ -1,4 +1,4 @@
-import { Alert, Breadcrumb, Typography } from 'antd';
+import { Alert, Breadcrumb } from 'antd';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
@@ -11,6 +11,7 @@ import { EmployeeForm } from '../features/employees/form/EmployeeForm.tsx';
 import { api, ApiError } from '../shared/api/http.ts';
 import { FullPageSpinner } from '../shared/ui/FullPageSpinner.tsx';
 import { NotFoundPage } from './ErrorPages.tsx';
+import { PageTitle } from '../shared/ui/PageTitle.tsx';
 
 export function EmployeeEditPage() {
   const { id = '' } = useParams();
@@ -58,9 +59,7 @@ export function EmployeeEditPage() {
           { title: 'Изменение' },
         ]}
       />
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Изменение анкеты · таб. № {view.personnelNumber}
-      </Typography.Title>
+      <PageTitle>Изменение анкеты · таб. № {view.personnelNumber}</PageTitle>
       <EmployeeForm
         dict={dictionaries}
         lookup={lookup}

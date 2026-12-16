@@ -247,7 +247,7 @@ export function EmployeeForm(props: EmployeeFormProps) {
                     <li key={e.path}>
                       <Button
                         type="link"
-                        style={{ padding: 0, height: 'auto' }}
+                        className="er-error-link"
                         onClick={() => goToField(spy, e.path)}
                       >
                         {sectionOf(e.path)?.title ?? 'Анкета'} — {e.message}
@@ -290,8 +290,8 @@ export function EmployeeForm(props: EmployeeFormProps) {
               position: 'sticky',
               bottom: 0,
               marginTop: 24,
-              background: '#fff',
-              borderTop: '1px solid #f0f0f0',
+              background: 'var(--er-surface)',
+              borderTop: '1px solid var(--er-border)',
               padding: '12px 16px',
               display: 'flex',
               justifyContent: 'space-between',

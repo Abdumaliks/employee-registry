@@ -2,6 +2,7 @@
 import { Badge, Card, theme } from 'antd';
 import { FORM_SECTIONS } from './form-sections.ts';
 import { useActiveSectionId, type SectionSpy } from './use-active-section.ts';
+import './section-nav.css';
 
 export function SectionNav({
   spy,
@@ -14,15 +15,12 @@ export function SectionNav({
   const activeId = useActiveSectionId(spy);
 
   return (
-    <nav
-      aria-label="Разделы анкеты"
-      style={{ flex: '1 1 220px', maxWidth: 260, position: 'sticky', top: 16 }}
-    >
+    <nav aria-label="Разделы анкеты" className="er-section-nav">
       <Card size="small" styles={{ body: { padding: 8 } }}>
         {FORM_SECTIONS.map((s) => {
           const count = errorCounts.get(s.id) ?? 0;
           const active = s.id === activeId;
-          let color = '#1f1f1f';
+          let color = 'var(--er-text)';
           let background: string | undefined;
           // Ошибки важнее: раздел с ошибками остаётся красным и когда он текущий,
           // текущий раздел отмечен полосой слева и жирным шрифтом.
@@ -36,6 +34,7 @@ export function SectionNav({
           return (
             <a
               key={s.id}
+              className="er-section-nav-item"
               href={`#${s.id}`}
               aria-current={active ? 'location' : undefined}
               onClick={(e) => {
@@ -43,12 +42,6 @@ export function SectionNav({
                 spy.goTo(s.id);
               }}
               style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 12px',
-                borderRadius: 6,
                 fontWeight: active ? 600 : undefined,
                 color,
                 background,

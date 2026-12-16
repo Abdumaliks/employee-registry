@@ -1,0 +1,40 @@
+/* Карточка анкеты: шапка с ФИО переносится блоками, а не посреди слова. */
+.er-view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.er-view-head-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
+}
+.er-view-head-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.er-view-head .er-page-title {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.ant-avatar.er-view-head-avatar {
+  flex: none;
+  background: var(--er-primary-soft);
+  color: #0958d9;
+  font-weight: 600;
+}
+/* Заголовки разделов не обрезаются многоточием: на телефоне они переносятся. */
+.er-view-section .ant-card-head-title {
+  white-space: normal;
+  overflow: visible;
+}
+
+@media (max-width: 575.98px) {
+  .ant-avatar.er-view-head-avatar {
+    display: none;
+  }
+}

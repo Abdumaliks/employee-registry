@@ -41,6 +41,7 @@ import { PageTabs, PageToolbar, SearchField } from '../shared/ui/toolbar/PageToo
 import { sheetDate } from '../shared/lib/xlsx.ts';
 import { useClientFunnels, type ClientColumn } from '../shared/ui/funnel/client-funnels.ts';
 import { withFunnel } from '../shared/ui/funnel/table-funnel.tsx';
+import { PageTitle } from '../shared/ui/PageTitle.tsx';
 
 const ROLE_OPTIONS = ROLE_CODES.map((code) => ({ value: code, label: ROLE_TITLES[code] }));
 const PAGE_SIZES = [25, 50, 100];
@@ -391,9 +392,7 @@ export function UsersPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Пользователи
-        </Typography.Title>
+        <PageTitle>Пользователи</PageTitle>
         <Typography.Text type="secondary">
           Блокировка, смена роли и новый пароль сразу завершают все сеансы пользователя
         </Typography.Text>

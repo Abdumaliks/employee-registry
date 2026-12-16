@@ -47,6 +47,8 @@ import {
   ViewModeSwitch,
   type ViewMode,
 } from '../shared/ui/table/TableTools.tsx';
+import { LinkButton } from '../shared/ui/LinkButton.tsx';
+import { PageTitle } from '../shared/ui/PageTitle.tsx';
 
 const PAGE_SIZES = [20, 50, 100];
 /** Строк в превью листа в окне выгрузки (столько же показывает само окно). */
@@ -225,7 +227,7 @@ export function EmployeesListPage() {
         <PersonCell
           avatar={[r.lastName, r.firstName]}
           name={
-            <Link to={`/employees/${r.id}`} onClick={() => open(r.id)}>
+            <Link to={`/employees/${r.id}`} onClick={() => open(r.id)} title={fullName(r)}>
               {fullName(r)}
             </Link>
           }
@@ -367,9 +369,9 @@ export function EmployeesListPage() {
         hint: tab === '' ? 'Здесь появятся анкеты сотрудников' : undefined,
         action:
           can('employees:write') && tab === '' ? (
-            <Link to="/employees/new">
-              <Button type="primary">+ Новая анкета</Button>
-            </Link>
+            <LinkButton to="/employees/new" type="primary" icon={<Plus size={16} aria-hidden />}>
+              Новая анкета
+            </LinkButton>
           ) : undefined,
       };
 
@@ -397,9 +399,7 @@ export function EmployeesListPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Typography.Title level={3} style={{ margin: 0 }}>
-        Анкеты сотрудников
-      </Typography.Title>
+      <PageTitle>Анкеты сотрудников</PageTitle>
 
       <PageTabs
         tabs={
@@ -458,11 +458,9 @@ export function EmployeesListPage() {
               disabledReason="Нечего выгружать: список пуст"
             />
             {can('employees:write') && (
-              <Link to="/employees/new">
-                <Button type="primary" icon={<Plus size={16} aria-hidden />}>
-                  Новая анкета
-                </Button>
-              </Link>
+              <LinkButton to="/employees/new" type="primary" icon={<Plus size={16} aria-hidden />}>
+                Новая анкета
+              </LinkButton>
             )}
           </>
         }
