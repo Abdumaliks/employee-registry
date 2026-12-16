@@ -14,21 +14,26 @@ fi
 export DEBIAN_FRONTEND=noninteractive
 
 # ---------- swap ----------
+# Добираем swap до 2 ГБ: в образах некоторых хостингов уже есть свой, но небольшой (512 МБ).
 # По возможности: на VPS-контейнерах (OpenVZ, LXC) swap и настройки ядра запрещены —
 # тогда без них, а подготовка сервера продолжается.
 make_swap() {
-  fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
-  chmod 600 /swapfile
-  mkswap /swapfile >/dev/null
-  swapon /swapfile
+  fallocate -l "${1}M" /swapfile-er 2>/dev/null ||
+    dd if=/dev/zero of=/swapfile-er bs=1M count="$1" status=none
+  chmod 600 /swapfile-er
+  mkswap /swapfile-er >/dev/null
+  swapon /swapfile-er
 }
-if [ -z "$(swapon --show --noheadings 2>/dev/null)" ]; then
-  echo "• Создаю swap 2 ГБ"
-  if make_swap 2>/dev/null; then
-    grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+SWAP_MB="$(free -m 2>/dev/null | awk '/^Swap:/ {print $2}')"
+SWAP_MB="${SWAP_MB:-0}"
+if [ "$SWAP_MB" -lt 1900 ] && [ ! -f /swapfile-er ]; then
+  ADD_MB=$((2048 - SWAP_MB))
+  echo "• Добавляю swap ${ADD_MB} МБ (было ${SWAP_MB} МБ)"
+  if make_swap "$ADD_MB" 2>/dev/null; then
+    grep -q '^/swapfile-er ' /etc/fstab || echo '/swapfile-er none swap sw 0 0' >>/etc/fstab
   else
     echo "  swap на этом сервере недоступен (виртуализация-контейнер) — продолжаю без него"
-    rm -f /swapfile
+    rm -f /swapfile-er
   fi
 fi
 # Swap — только на крайний случай: при обычной работе всё держится в памяти.

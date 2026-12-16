@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import {
   collectRefKeys,
   createDictionaryLookup,
+  EMPLOYEE_EXPORT_LIMIT,
   maskValue,
   normalizeExactFilter,
   roleHasPermission,
@@ -15,6 +16,8 @@ import {
   type CheckUniqueRequest,
   type CheckUniqueResponse,
   type EmployeeData,
+  type EmployeeExportQuery,
+  type EmployeeExportResult,
   type EmployeeHistoryEntry,
   type EmployeeListItem,
   type EmployeeSaveResult,
@@ -215,23 +218,32 @@ export class EmployeesService {
 
   // ---------- Поиск ----------
 
-  async search(query: EmployeeSearchQuery, ctx: RequestContext): Promise<EmployeeSearchResult> {
+  /**
+   * Фильтры и сортировка по защищённым данным — только с правом на них: иначе наблюдатель подобрал бы
+   * скрытое значение серией поисков. Общая проверка поиска и выгрузки.
+   */
+  private assertSearchAllowed(query: EmployeeExportQuery, ctx: RequestContext): boolean {
     const sensitiveAllowed = roleHasPermission(ctx.user.role, 'employees:read-sensitive');
+    if (sensitiveAllowed) return true;
     const params = query as Record<string, unknown>;
-    if (!sensitiveAllowed) {
-      const used = Object.keys(params).filter(
-        (key) =>
-          params[key] !== undefined &&
-          SENSITIVE_FILTERS.has(key.replace(/(From|To|Min|Max|Op)$/, '')),
+    const used = Object.keys(params).filter(
+      (key) =>
+        params[key] !== undefined &&
+        SENSITIVE_FILTERS.has(key.replace(/(From|To|Min|Max|Op)$/, '')),
+    );
+    if (used.length > 0 || (query.sort && SENSITIVE_SORTS.has(query.sort))) {
+      throw new ApiException(
+        403,
+        'FORBIDDEN',
+        'Недостаточно прав для поиска и сортировки по защищённым данным',
       );
-      if (used.length > 0 || (query.sort && SENSITIVE_SORTS.has(query.sort))) {
-        throw new ApiException(
-          403,
-          'FORBIDDEN',
-          'Недостаточно прав для поиска и сортировки по защищённым данным',
-        );
-      }
     }
+    return false;
+  }
+
+  async search(query: EmployeeSearchQuery, ctx: RequestContext): Promise<EmployeeSearchResult> {
+    const sensitiveAllowed = this.assertSearchAllowed(query, ctx);
+    const params = query as Record<string, unknown>;
 
     const sort = query.sort ?? 'lastName';
     const order = query.order ?? 'asc';
@@ -258,16 +270,8 @@ export class EmployeesService {
     const pageConditions = cursorSql ? [...where, cursorSql] : where;
     const pageWhere = pageConditions.length > 0 ? `WHERE ${pageConditions.join(' AND ')}` : '';
 
-    const listColumns = `
-      e.id, e.personnel_number AS "personnelNumber", e.last_name AS "lastName",
-      e.first_name AS "firstName", e.middle_name AS "middleName", e.birth_date AS "birthDate",
-      dep.name AS "departmentName", pos.name AS "positionName", st.name AS "statusName",
-      st.is_dismissed AS "isDismissed", e.hire_date AS "hireDate", e.mobile_phone AS "mobilePhone",
-      ${cursorSelect(sort)}`;
-    const listJoins = `
-      JOIN ref_departments dep ON dep.id = e.department_id
-      JOIN ref_positions pos ON pos.id = e.position_id
-      JOIN ref_employee_statuses st ON st.id = e.status_id`;
+    const listColumns = `${LIST_COLUMNS}, ${cursorSelect(sort)}`;
+    const listJoins = LIST_JOINS;
 
     const pageSql = `
       SELECT ${listColumns}
@@ -343,22 +347,64 @@ export class EmployeesService {
     });
 
     return {
-      items: page.map((row) => ({
-        id: row.id,
-        personnelNumber: row.personnelNumber,
-        lastName: row.lastName,
-        firstName: row.firstName,
-        middleName: row.middleName,
-        birthDate: row.birthDate,
-        departmentName: row.departmentName,
-        positionName: row.positionName,
-        statusName: row.statusName,
-        isDismissed: row.isDismissed,
-        hireDate: row.hireDate,
-        mobilePhone: row.mobilePhone,
-      })),
+      items: page.map(toListItem),
       nextCursor,
       total: { value: Math.min(n, SEARCH_COUNT_LIMIT), exact: n <= SEARCH_COUNT_LIMIT },
+    };
+  }
+
+  // ---------- Выгрузка ----------
+
+  /**
+   * Всё найденное по тем же фильтрам и в том же порядке, что поиск, — одним запросом, до
+   * EMPLOYEE_EXPORT_LIMIT строк. Раньше браузер обходил страницы поиска: 50 запросов на файл, каждый —
+   * отдельная запись «поиск» в журнале и расход общего ограничения частоты запросов.
+   */
+  async export(query: EmployeeExportQuery, ctx: RequestContext): Promise<EmployeeExportResult> {
+    const sensitiveAllowed = this.assertSearchAllowed(query, ctx);
+    const params = query as Record<string, unknown>;
+    const sort = query.sort ?? 'lastName';
+    const order = query.order ?? 'asc';
+
+    const p = new SqlParams();
+    const where = filterConditions(query, p);
+    if (query.q) where.push(quickSearchCondition(query.q, p, sensitiveAllowed));
+    const filterSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+
+    const [rows, countRows] = await Promise.all([
+      this.db.query<ListRow[]>(
+        `SELECT ${LIST_COLUMNS}
+           FROM employees e ${LIST_JOINS}
+           ${filterSql}
+          ORDER BY ${orderBy(sort, order)}
+          LIMIT ${EMPLOYEE_EXPORT_LIMIT + 1}`,
+        p.values,
+      ),
+      this.db.query<{ n: number }[]>(
+        `SELECT count(*)::int AS n FROM (SELECT 1 FROM employees e ${filterSql} LIMIT ${SEARCH_COUNT_LIMIT + 1}) t`,
+        p.values,
+      ),
+    ]);
+    const n = countRows[0]?.n ?? 0;
+    const items = rows.slice(0, EMPLOYEE_EXPORT_LIMIT).map(toListItem);
+
+    await this.audit.recordSafely({
+      action: 'EMPLOYEE_EXPORT',
+      entityType: 'employee',
+      userId: ctx.user.id,
+      // Как у поиска: имена параметров, без значений; и сколько строк ушло в файл.
+      changes: {
+        params: Object.keys(params).filter((k) => params[k] !== undefined),
+        rows: items.length,
+      },
+      requestId: ctx.requestId,
+      ip: ctx.ip,
+    });
+
+    return {
+      items,
+      total: { value: Math.min(n, SEARCH_COUNT_LIMIT), exact: n <= SEARCH_COUNT_LIMIT },
+      truncated: rows.length > EMPLOYEE_EXPORT_LIMIT,
     };
   }
 
@@ -644,6 +690,35 @@ export class EmployeesService {
 }
 
 type ListRow = EmployeeListItem & Record<string, string>;
+
+/** Колонки строки списка — общие для поиска и выгрузки (поиск добавляет к ним колонки курсора). */
+const LIST_COLUMNS = `
+  e.id, e.personnel_number AS "personnelNumber", e.last_name AS "lastName",
+  e.first_name AS "firstName", e.middle_name AS "middleName", e.birth_date AS "birthDate",
+  dep.name AS "departmentName", pos.name AS "positionName", st.name AS "statusName",
+  st.is_dismissed AS "isDismissed", e.hire_date AS "hireDate", e.mobile_phone AS "mobilePhone"`;
+const LIST_JOINS = `
+  JOIN ref_departments dep ON dep.id = e.department_id
+  JOIN ref_positions pos ON pos.id = e.position_id
+  JOIN ref_employee_statuses st ON st.id = e.status_id`;
+
+/** Строка ответа: только поля списка, без служебных колонок курсора. */
+function toListItem(row: ListRow): EmployeeListItem {
+  return {
+    id: row.id,
+    personnelNumber: row.personnelNumber,
+    lastName: row.lastName,
+    firstName: row.firstName,
+    middleName: row.middleName,
+    birthDate: row.birthDate,
+    departmentName: row.departmentName,
+    positionName: row.positionName,
+    statusName: row.statusName,
+    isDismissed: row.isDismissed,
+    hireDate: row.hireDate,
+    mobilePhone: row.mobilePhone,
+  };
+}
 
 /** Строка страницы; при пустой странице LEFT JOIN даёт одну строку без анкеты. */
 function isListRow(row: Record<string, unknown>): row is ListRow {

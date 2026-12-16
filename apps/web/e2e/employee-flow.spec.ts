@@ -94,7 +94,8 @@ test.describe('Кадровик', () => {
     await page.goto('/employees');
 
     // ---------- Сохранение ----------
-    await page.getByRole('link', { name: '+ Новая анкета' }).click();
+    // Главная кнопка списка (в боковом меню есть одноимённый пункт — ищем в области страницы).
+    await page.getByRole('main').getByRole('link', { name: 'Новая анкета' }).click();
     await expect(page.getByRole('heading', { name: 'Новая анкета' })).toBeVisible();
 
     // ПИНФЛ подставляет дату рождения и пол.
@@ -154,7 +155,7 @@ test.describe('Кадровик', () => {
     await page.getByRole('link', { name: 'Анкеты сотрудников' }).first().click();
     await page.getByLabel('Быстрый поиск').fill(run.lastName);
     await expect(page.getByRole('link', { name: new RegExp(run.lastName) })).toBeVisible();
-    await expect(page.getByText(/Найдено 1 ·/)).toBeVisible();
+    await expect(page.getByText('Показано 1–1 из 1')).toBeVisible();
 
     // ---------- Изменение ----------
     await page.getByRole('link', { name: new RegExp(run.lastName) }).click();
@@ -256,7 +257,7 @@ test.describe('Кадровик', () => {
 test.describe('Наблюдатель', () => {
   test('видит анкеты с маскированием и не может их изменять', async ({ page }) => {
     await login(page, 'viewer');
-    await expect(page.getByRole('link', { name: '+ Новая анкета' })).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('link', { name: 'Новая анкета' })).toHaveCount(0);
     await page.locator('.ant-table-tbody a').first().click();
     await expect(page.getByText('Часть персональных данных скрыта')).toBeVisible();
     await expect(page.getByText(/^\d{4}•{6}\d{4}$/)).toBeVisible();
