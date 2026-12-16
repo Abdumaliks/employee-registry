@@ -14,13 +14,17 @@ fi
 export DEBIAN_FRONTEND=noninteractive
 
 # ---------- swap ----------
-if [ -z "$(swapon --show --noheadings)" ]; then
-  echo "• Создаю swap 2 ГБ"
-  fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
-  chmod 600 /swapfile
-  mkswap /swapfile >/dev/null
-  swapon /swapfile
-  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+# Добираем swap до 2 ГБ: в образах некоторых хостингов уже есть свой, но небольшой (512 МБ).
+SWAP_MB="$(free -m | awk '/^Swap:/ {print $2}')"
+if [ "$SWAP_MB" -lt 1900 ] && [ ! -f /swapfile-er ]; then
+  ADD_MB=$((2048 - SWAP_MB))
+  echo "• Добавляю swap ${ADD_MB} МБ (было ${SWAP_MB} МБ)"
+  fallocate -l "${ADD_MB}M" /swapfile-er 2>/dev/null ||
+    dd if=/dev/zero of=/swapfile-er bs=1M count="$ADD_MB" status=none
+  chmod 600 /swapfile-er
+  mkswap /swapfile-er >/dev/null
+  swapon /swapfile-er
+  grep -q '^/swapfile-er ' /etc/fstab || echo '/swapfile-er none swap sw 0 0' >>/etc/fstab
 fi
 # Swap — только на крайний случай: при обычной работе всё держится в памяти.
 echo 'vm.swappiness=10' >/etc/sysctl.d/99-employee-registry.conf
