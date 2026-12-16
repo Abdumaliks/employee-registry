@@ -90,3 +90,20 @@ describe('быстрый поиск: минимальная длина', () => {
     expect(employeeSearchQuerySchema.safeParse({ q: '12' }).success).toBe(true);
   });
 });
+
+describe('условия текстовых фильтров (Op)', () => {
+  it('принимает условие у текстовых и точных фильтров', () => {
+    const res = employeeSearchQuerySchema.safeParse({
+      fullName: 'ива',
+      fullNameOp: 'begins',
+      personnelNumber: '0001',
+      personnelNumberOp: 'begins',
+    });
+    expect(res.success).toBe(true);
+  });
+
+  it('отклоняет неизвестное условие и условие у фильтра без него', () => {
+    expect(employeeSearchQuerySchema.safeParse({ lastNameOp: 'regex' }).success).toBe(false);
+    expect(employeeSearchQuerySchema.safeParse({ managerIdOp: 'begins' }).success).toBe(false);
+  });
+});

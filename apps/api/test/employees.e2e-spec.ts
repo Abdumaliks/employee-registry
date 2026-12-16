@@ -414,6 +414,7 @@ describe('Просмотр', () => {
 describe('Поиск по любому параметру анкеты', () => {
   /** Значение, по которому анкета full должна находиться. */
   const matching: Record<EmployeeFilterName, () => Record<string, string>> = {
+    fullName: () => ({ fullName: 'тестова нодира' }),
     lastName: () => ({ lastName: 'тесто' }),
     firstName: () => ({ firstName: 'НОДИ' }),
     middleName: () => ({ middleName: 'рустам' }),
@@ -451,6 +452,7 @@ describe('Поиск по любому параметру анкеты', () => {
     actualSameAsRegistration: () => ({ actualSameAsRegistration: 'false' }),
     personnelNumber: () => ({ personnelNumber: full.personnelNumber }),
     // Родительское подразделение: поиск включает вложенные.
+    ownDepartmentId: () => ({ ownDepartmentId: String(id('departments', 'IT_DEV')) }),
     departmentId: () => ({ departmentId: String(id('departments', 'IT')) }),
     positionId: () => ({ positionId: String(id('positions', 'SENIOR_DEVELOPER')) }),
     employmentTypeId: () => ({ employmentTypeId: String(id('employmentTypes', 'MAIN')) }),
@@ -514,6 +516,83 @@ describe('Поиск по любому параметру анкеты', () => {
         throw new Error(`Неизвестный вид фильтра ${name}`);
     }
   }
+
+  // Условия «как в Excel» (параметр <имя>Op). Табельный номер сужает выборку до одной анкеты.
+  it.each([
+    ['fullName', 'begins', 'тестова', true],
+    ['fullName', 'begins', 'нодира', false],
+    ['fullName', 'ends', 'рустамовна', true],
+    ['fullName', 'equals', 'ТЕСТОВА НОДИРА РУСТАМОВНА', true],
+    ['fullName', 'notContains', 'нодира', false],
+    ['lastName', 'equals', 'тестова', true],
+    ['lastName', 'equals', 'тесто', false],
+    ['lastName', 'notEquals', 'тестова', false],
+    ['lastName', 'notBegins', 'тест', false],
+    ['lastName', 'notEnds', 'ова', false],
+    ['lastName', 'notContains', 'яяя', true],
+    ['middleName', 'begins', 'рустам', true],
+    ['mobilePhone', 'begins', '99899', true],
+    ['mobilePhone', 'contains', '555-11', true],
+    ['mobilePhone', 'ends', '1122', true],
+    ['mobilePhone', 'notEquals', '+998 99 555-11-22', false],
+  ] as const)('%s %s «%s» → найдена: %s', async (name, op, value, found) => {
+    const res = await request(http)
+      .get('/api/v1/employees')
+      .query({ [name]: value, [`${name}Op`]: op, personnelNumber: full.personnelNumber })
+      .set(hr)
+      .expect(200);
+    expect(res.body.items.map((i: { id: string }) => i.id)).toEqual(found ? [full.id] : []);
+  });
+
+  it('табельный номер: «начинается с» и «не равно»', async () => {
+    const prefix = full.personnelNumber.slice(0, 4);
+    const begins = await request(http)
+      .get('/api/v1/employees')
+      .query({ personnelNumber: prefix, personnelNumberOp: 'begins', limit: '100' })
+      .set(hr)
+      .expect(200);
+    expect(
+      begins.body.items.every((i: { personnelNumber: string }) =>
+        i.personnelNumber.startsWith(prefix),
+      ),
+    ).toBe(true);
+    expect(begins.body.items.map((i: { id: string }) => i.id)).toContain(full.id);
+    const notEquals = await request(http)
+      .get('/api/v1/employees')
+      .query({
+        personnelNumber: full.personnelNumber,
+        personnelNumberOp: 'notEquals',
+        limit: '100',
+      })
+      .set(hr)
+      .expect(200);
+    expect(notEquals.body.items.map((i: { id: string }) => i.id)).not.toContain(full.id);
+  });
+
+  it('«не содержит» включает пустые значения (как в Excel)', async () => {
+    const [{ n }] = await stack.owner.query<[{ n: number }]>(
+      `SELECT count(*)::int AS n FROM employees WHERE middle_name IS NULL OR middle_name NOT ILIKE '%ова%'`,
+    );
+    const res = await request(http)
+      .get('/api/v1/employees')
+      .query({ middleName: 'ова', middleNameOp: 'notContains' })
+      .set(hr)
+      .expect(200);
+    expect(res.body.total.value).toBe(n);
+  });
+
+  it('неизвестное условие — 400; условие защищённого фильтра — тоже под защитой', async () => {
+    await request(http)
+      .get('/api/v1/employees')
+      .query({ lastName: 'тест', lastNameOp: 'regex' })
+      .set(hr)
+      .expect(400);
+    await request(http)
+      .get('/api/v1/employees')
+      .query({ pinflOp: 'begins' })
+      .set(viewer)
+      .expect(403);
+  });
 
   // Табельный номер в каждом запросе сужает выборку до одной анкеты:
   // если фильтр не совпал, результат пуст.

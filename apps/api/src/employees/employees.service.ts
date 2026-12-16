@@ -221,7 +221,8 @@ export class EmployeesService {
     if (!sensitiveAllowed) {
       const used = Object.keys(params).filter(
         (key) =>
-          params[key] !== undefined && SENSITIVE_FILTERS.has(key.replace(/(From|To|Min|Max)$/, '')),
+          params[key] !== undefined &&
+          SENSITIVE_FILTERS.has(key.replace(/(From|To|Min|Max|Op)$/, '')),
       );
       if (used.length > 0 || (query.sort && SENSITIVE_SORTS.has(query.sort))) {
         throw new ApiException(

@@ -19,6 +19,7 @@ import {
   type TableProps,
 } from 'antd';
 import {
+  ORG_TIME_ZONE,
   PASSWORD_MIN_LENGTH,
   ROLE_CODES,
   ROLE_TITLES,
@@ -26,9 +27,46 @@ import {
   type RoleCode,
   type UpdateUserRequest,
   type UserListItem,
+  todayIn,
 } from '@employee-registry/shared';
 import { useAuth } from '../features/auth/auth-store.ts';
 import { api, ApiError } from '../shared/api/http.ts';
+import { useClientFunnels, type ClientColumn } from '../shared/ui/funnel/client-funnels.ts';
+import { withFunnel } from '../shared/ui/funnel/table-funnel.tsx';
+
+/** Метки состояния — те же, что в колонке «Состояние». */
+function stateLabels(u: UserListItem): string[] {
+  return [
+    u.isActive ? 'Активен' : 'Заблокирован',
+    ...(u.lockedUntil ? ['Вход закрыт'] : []),
+    ...(u.mustChangePassword ? ['Временный пароль'] : []),
+  ];
+}
+
+/** Колонки с воронкой: все пользователи загружены, отбор и порядок — в браузере. */
+const USER_COLUMNS: ClientColumn<UserListItem>[] = [
+  { key: 'username', kind: 'text', values: (u) => [u.username], sortValue: (u) => u.username },
+  { key: 'fullName', kind: 'text', values: (u) => [u.fullName], sortValue: (u) => u.fullName },
+  {
+    key: 'role',
+    kind: 'text',
+    values: (u) => [ROLE_TITLES[u.role]],
+    sortValue: (u) => ROLE_TITLES[u.role],
+  },
+  { key: 'state', kind: 'text', values: stateLabels },
+  {
+    key: 'lastLoginAt',
+    kind: 'date',
+    values: (u) => [u.lastLoginAt ? todayIn(ORG_TIME_ZONE, new Date(u.lastLoginAt)) : ''],
+    sortValue: (u) => u.lastLoginAt,
+  },
+  {
+    key: 'activeSessions',
+    kind: 'number',
+    values: (u) => [String(u.activeSessions)],
+    sortValue: (u) => u.activeSessions,
+  },
+];
 
 const ROLE_OPTIONS = ROLE_CODES.map((code) => ({ value: code, label: ROLE_TITLES[code] }));
 
@@ -81,15 +119,22 @@ export function UsersPage() {
     );
   };
 
-  const columns: TableProps<UserListItem>['columns'] = [
+  const funnels = useClientFunnels(users.data ?? [], USER_COLUMNS);
+  const columns: NonNullable<TableProps<UserListItem>['columns']> = [
     {
       title: 'Логин',
+      key: 'username',
       dataIndex: 'username',
       onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
       render: (v: string) => <Typography.Text code>{v}</Typography.Text>,
     },
-    { title: 'ФИО', dataIndex: 'fullName' },
-    { title: 'Роль', dataIndex: 'role', render: (role: RoleCode) => ROLE_TITLES[role] },
+    { title: 'ФИО', key: 'fullName', dataIndex: 'fullName' },
+    {
+      title: 'Роль',
+      key: 'role',
+      dataIndex: 'role',
+      render: (role: RoleCode) => ROLE_TITLES[role],
+    },
     {
       title: 'Состояние',
       key: 'state',
@@ -105,11 +150,12 @@ export function UsersPage() {
     },
     {
       title: 'Последний вход',
+      key: 'lastLoginAt',
       dataIndex: 'lastLoginAt',
       onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
       render: formatDateTime,
     },
-    { title: 'Сеансы', dataIndex: 'activeSessions', align: 'right' },
+    { title: 'Сеансы', key: 'activeSessions', dataIndex: 'activeSessions', align: 'right' },
     {
       title: 'Действия',
       key: 'actions',
@@ -170,11 +216,23 @@ export function UsersPage() {
         </Button>
       </div>
       {users.isError && <Alert type="error" showIcon title={users.error.message} />}
+      {funnels.anyActive && (
+        <Typography.Text type="secondary">
+          Показано {funnels.rows.length} из {users.data?.length ?? 0} ·{' '}
+          <Typography.Link onClick={funnels.clearAll}>Сбросить фильтры колонок</Typography.Link>
+        </Typography.Text>
+      )}
       <Card styles={{ body: { padding: 0 } }}>
         <Table
+          className="xf-table"
           rowKey="id"
-          columns={columns}
-          dataSource={users.data ?? []}
+          columns={columns.map((c) => withFunnel(c, funnels.funnelFor(String(c.key))))}
+          dataSource={funnels.rows}
+          locale={{
+            emptyText: funnels.anyActive
+              ? 'Под фильтры колонок ничего не подходит'
+              : 'Нет пользователей',
+          }}
           loading={users.isPending}
           pagination={false}
         />

@@ -68,6 +68,7 @@ export interface FilterDefinition {
 
 export const EMPLOYEE_FILTERS = [
   // Личные данные
+  { name: 'fullName', label: 'ФИО', kind: 'text', section: 'personal' },
   { name: 'lastName', label: 'Фамилия', kind: 'text', section: 'personal' },
   { name: 'firstName', label: 'Имя', kind: 'text', section: 'personal' },
   { name: 'middleName', label: 'Отчество', kind: 'text', section: 'personal' },
@@ -167,6 +168,13 @@ export const EMPLOYEE_FILTERS = [
 
   // Трудоустройство
   { name: 'personnelNumber', label: 'Табельный номер', kind: 'exact', section: 'employment' },
+  {
+    name: 'ownDepartmentId',
+    label: 'Подразделение (без вложенных)',
+    kind: 'ref',
+    section: 'employment',
+    dictionary: 'departments',
+  },
   {
     name: 'departmentId',
     label: 'Подразделение (с вложенными)',
@@ -425,6 +433,42 @@ const booleanParam = (label: string) =>
     .pipe(z.enum(['true', 'false'], { error: `«${label}»: true или false` }))
     .transform((v) => v === 'true');
 
+/**
+ * Условие текстового фильтра, как в автофильтре Excel. Параметр <имя>Op; без него — «содержит»
+ * (так фильтры работали всегда). Сравнение без учёта регистра; «не …» включает пустые значения.
+ */
+export const TEXT_OPS = [
+  'equals',
+  'notEquals',
+  'begins',
+  'notBegins',
+  'ends',
+  'notEnds',
+  'contains',
+  'notContains',
+] as const;
+export type TextOp = (typeof TEXT_OPS)[number];
+
+export const TEXT_OP_LABELS: Record<TextOp, string> = {
+  equals: 'равно',
+  notEquals: 'не равно',
+  begins: 'начинается с',
+  notBegins: 'не начинается с',
+  ends: 'заканчивается на',
+  notEnds: 'не заканчивается на',
+  contains: 'содержит',
+  notContains: 'не содержит',
+};
+
+/** Фильтры, у которых есть условие (Op): все текстовые и точные по строке (не по идентификатору). */
+export function supportsTextOp(f: FilterDefinition): boolean {
+  return f.kind === 'text' || (f.kind === 'exact' && f.name !== 'managerId');
+}
+
+const textOpParam = queryValue
+  .transform(lastValue)
+  .pipe(z.enum(TEXT_OPS, { error: 'Недопустимое условие фильтра' }));
+
 function buildFilterShape() {
   const shape: Record<string, z.ZodType> = {};
   for (const f of EMPLOYEE_FILTERS) {
@@ -450,6 +494,7 @@ function buildFilterShape() {
         shape[f.name] = booleanParam(f.label).optional();
         break;
     }
+    if (supportsTextOp(f)) shape[`${f.name}Op`] = textOpParam.optional();
   }
   return shape;
 }

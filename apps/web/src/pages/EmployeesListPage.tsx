@@ -25,7 +25,9 @@ import {
   readFilters,
   type FilterValues,
 } from '../features/employees/search/filter-params.ts';
+import { employeeListFunnels } from '../features/employees/search/list-funnels.ts';
 import { api, ApiError } from '../shared/api/http.ts';
+import { withFunnel } from '../shared/ui/funnel/table-funnel.tsx';
 
 const PAGE_SIZES = [20, 50, 100];
 /** Столбцы таблицы, по которым можно сортировать, -> ключ сортировки API. */
@@ -106,7 +108,13 @@ export function EmployeesListPage() {
   function applyFilters(values: FilterValues): void {
     setParams((prev) => {
       const next = new URLSearchParams(prev);
-      for (const f of FILTERS) for (const p of paramNames(f)) next.delete(p);
+      for (const f of FILTERS) {
+        // Условие из воронки (<имя>Op) остаётся, пока значение фильтра не изменили.
+        const op = prev.get(`${f.name}Op`);
+        const keepOp = op && values[f.name] && values[f.name] === prev.get(f.name);
+        for (const p of paramNames(f)) next.delete(p);
+        if (keepOp) next.set(`${f.name}Op`, op);
+      }
       for (const [key, value] of Object.entries(values)) next.set(key, value);
       return next;
     });
@@ -133,7 +141,7 @@ export function EmployeesListPage() {
       title: 'Таб. №',
       dataIndex: 'personnelNumber',
       key: 'personnelNumber',
-      width: 100,
+      width: 120,
       sorter: true,
     },
     {
@@ -150,7 +158,7 @@ export function EmployeesListPage() {
       title: 'Дата рождения',
       dataIndex: 'birthDate',
       key: 'birthDate',
-      width: 140,
+      width: 170,
       sorter: true,
       render: formatDateRu,
     },
@@ -160,14 +168,14 @@ export function EmployeesListPage() {
       title: 'Дата приёма',
       dataIndex: 'hireDate',
       key: 'hireDate',
-      width: 130,
+      width: 160,
       sorter: true,
       render: formatDateRu,
     },
     {
       title: 'Статус',
       key: 'status',
-      width: 150,
+      width: 130,
       render: (_, r) => (
         <Tag color={r.isDismissed ? 'default' : r.statusName === 'Работает' ? 'green' : 'blue'}>
           {r.statusName}
@@ -178,14 +186,23 @@ export function EmployeesListPage() {
       title: 'Телефон',
       dataIndex: 'mobilePhone',
       key: 'mobilePhone',
-      width: 170,
+      width: 160,
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
       render: formatUzPhone,
     },
   ];
+  const funnels = employeeListFunnels({
+    filters,
+    update,
+    sort,
+    order,
+    sortExplicit: sortParam !== null,
+    dictionaries,
+  });
   const columns = baseColumns.map((c) => {
     const key = SORTABLE[String(c.key)];
     const sortOrder: SortOrder = key === sort ? (order === 'asc' ? 'ascend' : 'descend') : null;
-    return key ? { ...c, sortOrder } : c;
+    return withFunnel(key ? { ...c, sortOrder } : c, funnels[String(c.key)] ?? null);
   });
 
   return (
@@ -289,6 +306,7 @@ export function EmployeesListPage() {
       )}
 
       <Table<EmployeeListItem>
+        className="xf-table"
         rowKey="id"
         columns={columns}
         dataSource={items}
