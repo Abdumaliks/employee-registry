@@ -1,5 +1,5 @@
 import { Alert, App, Button, Checkbox, Modal } from 'antd';
-import { DownloadOutlined } from '@ant-design/icons';
+import { Download } from 'lucide-react';
 import { useState } from 'react';
 import {
   buildXlsx,
@@ -125,7 +125,7 @@ export function TableExportModal<Row>({
           </Button>
           <Button
             type="primary"
-            icon={<DownloadOutlined />}
+            icon={<Download size={16} aria-hidden />}
             loading={busy}
             disabled={fileColumns.length === 0 || fileRows === 0}
             onClick={() => void download()}

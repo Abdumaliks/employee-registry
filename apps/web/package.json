@@ -16,12 +16,12 @@
     "test:e2e:all": "playwright test"
   },
   "dependencies": {
-    "@ant-design/icons": "6.3.4",
     "@employee-registry/shared": "workspace:*",
     "@hookform/resolvers": "7.0.16",
     "@tanstack/react-query": "5.108.7",
     "antd": "6.7.3",
     "dayjs": "1.11.23",
+    "lucide-react": "0.576.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.93.0",

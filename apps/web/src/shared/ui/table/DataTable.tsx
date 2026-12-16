@@ -1,10 +1,5 @@
 import { Button, Select, Table, type TableColumnType, type TableProps } from 'antd';
-import {
-  ExclamationCircleOutlined,
-  FileSearchOutlined,
-  LeftOutlined,
-  RightOutlined,
-} from '@ant-design/icons';
+import { ChevronLeft, ChevronRight, CircleAlert, SearchX } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -163,7 +158,7 @@ export function DataTable<T extends object>({
     placeholder = (
       <TableStateView
         tone="danger"
-        icon={<ExclamationCircleOutlined />}
+        icon={<CircleAlert size={48} strokeWidth={1.5} aria-hidden />}
         title={error.title}
         hint={error.hint}
         action={<Button onClick={error.onRetry}>Повторить</Button>}
@@ -172,7 +167,7 @@ export function DataTable<T extends object>({
   else
     placeholder = (
       <TableStateView
-        icon={<FileSearchOutlined />}
+        icon={<SearchX size={48} strokeWidth={1.5} aria-hidden />}
         title={empty.title}
         hint={empty.hint}
         action={empty.action}
@@ -394,7 +389,7 @@ export function TableFooter({
                 aria-label="Предыдущая страница"
                 onClick={() => navigation.onPage(page - 1)}
               >
-                <LeftOutlined aria-hidden />
+                <ChevronLeft size={16} aria-hidden />
               </button>
               {pagerItems(page, totalPages).map((item) =>
                 item.kind === 'gap' ? (
@@ -420,7 +415,7 @@ export function TableFooter({
                 aria-label="Следующая страница"
                 onClick={() => navigation.onPage(page + 1)}
               >
-                <RightOutlined aria-hidden />
+                <ChevronRight size={16} aria-hidden />
               </button>
             </nav>
           )
@@ -433,7 +428,7 @@ export function TableFooter({
                 aria-label="Предыдущая страница"
                 onClick={navigation.onPrev}
               >
-                <LeftOutlined aria-hidden />
+                <ChevronLeft size={16} aria-hidden />
               </button>
               <span className="er-pg" aria-current="page">
                 {page}
@@ -446,7 +441,7 @@ export function TableFooter({
                 aria-label="Следующая страница"
                 onClick={navigation.onNext}
               >
-                <RightOutlined aria-hidden />
+                <ChevronRight size={16} aria-hidden />
               </button>
             </nav>
           )}

@@ -1,5 +1,5 @@
 import { ConfigProvider, Input } from 'antd';
-import { SearchOutlined } from '@ant-design/icons';
+import { Search } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { PillsSlotContext, TOOLBAR_THEME } from './toolbar-theme.ts';
 import './toolbar.css';
@@ -72,7 +72,7 @@ export function SearchField({
       placeholder={placeholder}
       aria-label={label}
       allowClear
-      prefix={<SearchOutlined className="er-search-icon" aria-hidden />}
+      prefix={<Search size={16} className="er-search-icon" aria-hidden />}
     />
   );
 }

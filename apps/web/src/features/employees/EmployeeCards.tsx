@@ -1,5 +1,5 @@
 import { Button, Tag } from 'antd';
-import { ExclamationCircleOutlined, FileSearchOutlined } from '@ant-design/icons';
+import { CircleAlert, SearchX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatDateRu, formatUzPhone, type EmployeeListItem } from '@employee-registry/shared';
@@ -44,7 +44,7 @@ export function EmployeeCards({
     body = (
       <div className="er-table-state" role="alert">
         <span className="er-table-state-icon" data-tone="danger" aria-hidden>
-          <ExclamationCircleOutlined />
+          <CircleAlert size={48} strokeWidth={1.5} aria-hidden />
         </span>
         <span className="er-table-state-title">{error.title}</span>
         {error.hint && <span className="er-table-state-hint">{error.hint}</span>}
@@ -57,7 +57,7 @@ export function EmployeeCards({
     body = (
       <div className="er-table-state">
         <span className="er-table-state-icon" aria-hidden>
-          <FileSearchOutlined />
+          <SearchX size={48} strokeWidth={1.5} aria-hidden />
         </span>
         <span className="er-table-state-title">{empty.title}</span>
         {empty.hint && <span className="er-table-state-hint">{empty.hint}</span>}

@@ -1,11 +1,5 @@
 import { Button, Input, Popover } from 'antd';
-import {
-  CloseOutlined,
-  DownOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-} from '@ant-design/icons';
+import { ChevronDown, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { PillsSlotContext } from '../toolbar/toolbar-theme.ts';
@@ -102,7 +96,12 @@ export function FilterBar({ fields, onReset, collapse = false, resultCount }: Fi
           </div>
         ))}
         {activeCount > 0 && onReset ? (
-          <Button type="text" size="small" icon={<ReloadOutlined />} onClick={onReset}>
+          <Button
+            type="text"
+            size="small"
+            icon={<RotateCcw size={16} aria-hidden />}
+            onClick={onReset}
+          >
             Сбросить
           </Button>
         ) : null}
@@ -151,7 +150,7 @@ export function FilterBar({ fields, onReset, collapse = false, resultCount }: Fi
           removeFromRow(field);
         }}
       >
-        <CloseOutlined aria-hidden />
+        <X size={14} aria-hidden />
       </button>
     ) : null;
 
@@ -239,7 +238,7 @@ export function FilterBar({ fields, onReset, collapse = false, resultCount }: Fi
             title={chipLabel}
           >
             <span className="er-pill-text">{chipLabel}</span>
-            <DownOutlined className="er-pill-chevron" aria-hidden />
+            <ChevronDown size={14} className="er-pill-chevron" aria-hidden />
           </button>
           {removeButton}
         </span>
@@ -254,7 +253,12 @@ export function FilterBar({ fields, onReset, collapse = false, resultCount }: Fi
       <div className="er-filter-pills" data-filter-pills>
         {rowFields.map(renderPill)}
         {showReset ? (
-          <Button type="text" size="small" icon={<ReloadOutlined />} onClick={resetAll}>
+          <Button
+            type="text"
+            size="small"
+            icon={<RotateCcw size={16} aria-hidden />}
+            onClick={resetAll}
+          >
             Сбросить
           </Button>
         ) : null}
@@ -279,7 +283,7 @@ export function FilterBar({ fields, onReset, collapse = false, resultCount }: Fi
                 allowClear
                 value={menuQuery}
                 onChange={(event) => setMenuQuery(event.target.value)}
-                prefix={<SearchOutlined className="er-search-icon" aria-hidden />}
+                prefix={<Search size={16} className="er-search-icon" aria-hidden />}
                 placeholder="Найти фильтр"
                 aria-label="Найти фильтр"
                 style={{ borderRadius: 999 }}
@@ -334,7 +338,7 @@ export function FilterBar({ fields, onReset, collapse = false, resultCount }: Fi
           variant="dashed"
           color="default"
           shape="round"
-          icon={<PlusOutlined aria-hidden />}
+          icon={<Plus size={16} aria-hidden />}
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
         >

@@ -1,11 +1,5 @@
 import { Button, Checkbox, Popover, Segmented, Tooltip } from 'antd';
-import {
-  AppstoreOutlined,
-  ColumnHeightOutlined,
-  ColumnWidthOutlined,
-  TableOutlined,
-  VerticalAlignMiddleOutlined,
-} from '@ant-design/icons';
+import { ArrowLeftRight, Layers, LayoutGrid, Rows3, Rows4, Table } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { TableDensity } from './table-logic.ts';
 import { setTableDensity, useTableDensity, type TableLayoutState } from './table-state.ts';
@@ -87,8 +81,16 @@ export function ViewModeSwitch({
       value={value}
       onChange={onChange}
       options={[
-        { value: 'cards', title: 'Карточки', icon: <AppstoreOutlined aria-label="Карточки" /> },
-        { value: 'table', title: 'Таблица', icon: <TableOutlined aria-label="Таблица" /> },
+        {
+          value: 'cards',
+          title: 'Карточки',
+          icon: <LayoutGrid size={16} role="img" aria-label="Карточки" />,
+        },
+        {
+          value: 'table',
+          title: 'Таблица',
+          icon: <Table size={16} role="img" aria-label="Таблица" />,
+        },
       ]}
     />
   );
@@ -125,7 +127,7 @@ export function TableTools({ layout }: { layout: TableLayoutState }) {
       <ColumnsButton layout={layout} onFit={fit} />
       <ToolIconButton
         label="Подогнать колонки по содержимому"
-        icon={<ColumnWidthOutlined />}
+        icon={<ArrowLeftRight size={16} aria-hidden />}
         onClick={fit}
       />
       <DensitySwitch />
@@ -195,7 +197,7 @@ function ColumnsButton({ layout, onFit }: { layout: TableLayoutState; onFit: () 
           aria-haspopup="menu"
           aria-expanded={open}
           title={hiddenCount > 0 ? `Колонки · скрыто ${hiddenCount}` : 'Колонки'}
-          icon={<TableOutlined />}
+          icon={<Layers size={16} aria-hidden />}
         />
         {hiddenCount > 0 && (
           <span className="er-tool-badge" aria-hidden>
@@ -220,12 +222,12 @@ function DensitySwitch() {
         {
           value: 'normal',
           title: 'Обычная плотность',
-          icon: <ColumnHeightOutlined aria-label="Обычная плотность" />,
+          icon: <Rows3 size={16} role="img" aria-label="Обычная плотность" />,
         },
         {
           value: 'dense',
           title: 'Компактная плотность',
-          icon: <VerticalAlignMiddleOutlined aria-label="Компактная плотность" />,
+          icon: <Rows4 size={16} role="img" aria-label="Компактная плотность" />,
         },
       ]}
     />

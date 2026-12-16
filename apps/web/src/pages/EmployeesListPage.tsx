@@ -1,5 +1,5 @@
 import { Button, Segmented, Tag, Typography } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { Plus } from 'lucide-react';
 import type { SortOrder } from 'antd/es/table/interface';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -434,7 +434,7 @@ export function EmployeesListPage() {
             />
             {can('employees:write') && (
               <Link to="/employees/new">
-                <Button type="primary" icon={<PlusOutlined aria-hidden />}>
+                <Button type="primary" icon={<Plus size={16} aria-hidden />}>
                   Новая анкета
                 </Button>
               </Link>

@@ -15,7 +15,7 @@ import {
   type FormInstance,
   type MenuProps,
 } from 'antd';
-import { EditOutlined, KeyOutlined, MoreOutlined, PlusOutlined } from '@ant-design/icons';
+import { KeyRound, MoreHorizontal, Pencil, Plus } from 'lucide-react';
 import {
   PASSWORD_MIN_LENGTH,
   ROLE_CODES,
@@ -220,17 +220,17 @@ export function UsersPage() {
           <span className="er-row-actions">
             <RowActionButton
               title={`Изменить: ${u.username}`}
-              icon={<EditOutlined />}
+              icon={<Pencil size={16} aria-hidden />}
               onClick={() => setDialog({ kind: 'edit', user: u })}
             />
             <RowActionButton
               title={`Новый временный пароль: ${u.username}`}
-              icon={<KeyOutlined />}
+              icon={<KeyRound size={16} aria-hidden />}
               onClick={() => setDialog({ kind: 'password', user: u })}
             />
             <RowActionButton
               title={`Ещё действия: ${u.username}`}
-              icon={<MoreOutlined />}
+              icon={<MoreHorizontal size={16} aria-hidden />}
               menu={{ items: more, onClick: onMore }}
             />
           </span>
@@ -384,7 +384,7 @@ export function UsersPage() {
             />
             <Button
               type="primary"
-              icon={<PlusOutlined aria-hidden />}
+              icon={<Plus size={16} aria-hidden />}
               onClick={() => setDialog({ kind: 'create' })}
             >
               Новый пользователь
