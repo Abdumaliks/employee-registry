@@ -9,11 +9,14 @@
  * в shared без SQL здесь — ошибка компиляции, а не тихо игнорируемый параметр.
  */
 import {
+  digitsOnly,
   EMPLOYEE_FILTERS,
   normalizeExactFilter,
+  TEXT_OPS,
   type EmployeeFilterName,
   type EmployeeSearchQuery,
   type EmployeeSortKey,
+  type TextOp,
 } from '@employee-registry/shared';
 
 /** Накопитель параметров запроса. */
@@ -28,8 +31,54 @@ export class SqlParams {
 }
 
 /** Экранирование % и _ для LIKE: пользователь ищет текст, а не шаблон. */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
 function likeContains(value: string): string {
-  return `%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return `%${escapeLike(value)}%`;
+}
+
+/** Шаблон LIKE для условия: «равно» — без подстановок, «начинается с» — v%, и т. д. */
+export function likePattern(op: TextOp, value: string): string {
+  const v = escapeLike(value);
+  switch (op) {
+    case 'equals':
+    case 'notEquals':
+      return v;
+    case 'begins':
+    case 'notBegins':
+      return `${v}%`;
+    case 'ends':
+    case 'notEnds':
+      return `%${v}`;
+    default:
+      return `%${v}%`;
+  }
+}
+
+/** «Не …» — отрицание; пустое значение (NULL) тоже подходит, как в Excel. */
+function withOp(op: TextOp, condition: string): string {
+  return op.startsWith('not') ? `NOT coalesce(${condition}, false)` : condition;
+}
+
+/** Часть значения для «начинается с / содержит…» у точных фильтров: те же правила записи, что в БД. */
+function normalizePartial(name: string, value: string): string {
+  switch (name) {
+    case 'pinfl':
+    case 'inn':
+    case 'bankAccount':
+    case 'postalCode':
+    case 'mobilePhone':
+    case 'extraPhone':
+    case 'emergencyPhone':
+      return digitsOnly(value);
+    case 'documentSeries':
+    case 'documentNumber':
+      return value.replace(/\s/g, '').toUpperCase();
+    default:
+      return value.trim();
+  }
 }
 
 /** Нижний регистр и «ё» = «е» — как в колонке search_name. */
@@ -44,6 +93,8 @@ interface TextFilter {
 interface ExactFilter {
   kind: 'exact';
   sql: (value: string) => string;
+  /** Сравнение по шаблону LIKE — для условий «начинается с», «содержит»… Нет — условий нет. */
+  like?: (pattern: string) => string;
 }
 interface RefFilter {
   kind: 'ref';
@@ -76,7 +127,23 @@ const nameText = (column: string): TextFilter => ({
   kind: 'text',
   sql: (v) => `translate(lower(${column}), 'ё', 'е') LIKE ${v} ESCAPE '\\'`,
 });
-const exact = (column: string): ExactFilter => ({ kind: 'exact', sql: (v) => `${column} = ${v}` });
+const exact = (column: string): ExactFilter => ({
+  kind: 'exact',
+  sql: (v) => `${column} = ${v}`,
+  like: (v) => `${column} LIKE ${v} ESCAPE '\\'`,
+});
+/** Точное значение в дочерней таблице (документ, адрес…). */
+const exactIn = (wrap: (condition: string) => string, column: string): ExactFilter => ({
+  kind: 'exact',
+  sql: (v) => wrap(`${column} = ${v}`),
+  like: (v) => wrap(`${column} LIKE ${v} ESCAPE '\\'`),
+});
+/** Телефон хранится как +998…; шаблон сравнивается с цифрами без «+». */
+const phone = (column: string, wrap: (condition: string) => string = (c) => c): ExactFilter => ({
+  kind: 'exact',
+  sql: (v) => wrap(`${column} = ${v}`),
+  like: (v) => wrap(`ltrim(${column}, '+') LIKE ${v} ESCAPE '\\'`),
+});
 const ref = (column: string): RefFilter => ({
   kind: 'ref',
   sql: (ids) => `${column} = ANY(${ids}::int[])`,
@@ -96,6 +163,12 @@ const bool = (column: string): BooleanFilter => ({
 
 export const FILTER_SQL: Record<EmployeeFilterName, FilterSql> = {
   // Личные данные
+  // search_name — «фамилия имя отчество» в нижнем регистре; без отчества в конце пробел.
+  fullName: {
+    kind: 'text',
+    sql: (v) =>
+      `(e.search_name LIKE ${v} ESCAPE '\\' OR e.search_name LIKE (${v} || ' ') ESCAPE '\\')`,
+  },
   lastName: nameText('e.last_name'),
   firstName: nameText('e.first_name'),
   middleName: nameText('e.middle_name'),
@@ -112,15 +185,15 @@ export const FILTER_SQL: Record<EmployeeFilterName, FilterSql> = {
   pinfl: exact('e.pinfl'),
   inn: exact('e.inn'),
   documentTypeId: { kind: 'ref', sql: (ids) => doc(`d.type_id = ANY(${ids}::int[])`) },
-  documentSeries: { kind: 'exact', sql: (v) => doc(`d.series = ${v}`) },
-  documentNumber: { kind: 'exact', sql: (v) => doc(`d.number = ${v}`) },
+  documentSeries: exactIn(doc, 'd.series'),
+  documentNumber: exactIn(doc, 'd.number'),
   documentIssueDate: { kind: 'dateRange', sql: (op, v) => doc(`d.issue_date ${op} ${v}::date`) },
   documentExpiryDate: { kind: 'dateRange', sql: (op, v) => doc(`d.expiry_date ${op} ${v}::date`) },
   documentIssuedBy: { kind: 'text', sql: (v) => doc(`d.issued_by ILIKE ${v} ESCAPE '\\'`) },
 
   // Контакты и адреса
-  mobilePhone: exact('e.mobile_phone'),
-  extraPhone: exact('e.extra_phone'),
+  mobilePhone: phone('e.mobile_phone'),
+  extraPhone: phone('e.extra_phone'),
   email: {
     kind: 'text',
     sql: (v) => `(e.personal_email ILIKE ${v} ESCAPE '\\' OR e.work_email ILIKE ${v} ESCAPE '\\')`,
@@ -128,14 +201,15 @@ export const FILTER_SQL: Record<EmployeeFilterName, FilterSql> = {
   regionId: { kind: 'ref', sql: (ids) => addr(`a.region_id = ANY(${ids}::int[])`) },
   districtId: { kind: 'ref', sql: (ids) => addr(`a.district_id = ANY(${ids}::int[])`) },
   street: { kind: 'text', sql: (v) => addr(`a.street ILIKE ${v} ESCAPE '\\'`) },
-  house: { kind: 'exact', sql: (v) => addr(`a.house = ${v}`) },
-  apartment: { kind: 'exact', sql: (v) => addr(`a.apartment = ${v}`) },
-  postalCode: { kind: 'exact', sql: (v) => addr(`a.postal_code = ${v}`) },
+  house: exactIn(addr, 'a.house'),
+  apartment: exactIn(addr, 'a.apartment'),
+  postalCode: exactIn(addr, 'a.postal_code'),
   actualSameAsRegistration: bool('e.actual_same_as_registration'),
 
   // Трудоустройство
   personnelNumber: exact('e.personnel_number'),
   // Подразделение вместе со всеми вложенными (рекурсивный обход иерархии).
+  ownDepartmentId: ref('e.department_id'),
   departmentId: {
     kind: 'ref',
     sql: (ids) => `e.department_id IN (
@@ -173,7 +247,7 @@ export const FILTER_SQL: Record<EmployeeFilterName, FilterSql> = {
     kind: 'numberRange',
     sql: (op, v) => edu(`ed.graduation_year ${op} ${v}::numeric`),
   },
-  diplomaNumber: { kind: 'exact', sql: (v) => edu(`ed.diploma_number = ${v}`) },
+  diplomaNumber: exactIn(edu, 'ed.diploma_number'),
 
   // Языки
   languageId: { kind: 'ref', sql: (ids) => lang(`l.language_id = ANY(${ids}::int[])`) },
@@ -193,7 +267,7 @@ export const FILTER_SQL: Record<EmployeeFilterName, FilterSql> = {
     kind: 'ref',
     sql: (ids) => contact(`c.relation_type_id = ANY(${ids}::int[])`),
   },
-  emergencyPhone: { kind: 'exact', sql: (v) => contact(`c.phone = ${v}`) },
+  emergencyPhone: phone('c.phone', contact),
 
   // Банк
   bankId: ref('e.bank_id'),
@@ -205,11 +279,20 @@ export const FILTER_SQL: Record<EmployeeFilterName, FilterSql> = {
 
 /** Фильтры, для которых текст сравнивается в нормализованном виде (ФИО). */
 const NAME_FILTERS = new Set<string>([
+  'fullName',
   'lastName',
   'firstName',
   'middleName',
   'emergencyContactName',
 ]);
+
+function isTextOp(value: unknown): value is TextOp {
+  return TEXT_OPS.some((op) => op === value);
+}
+
+function textOpOf(value: unknown, fallback: TextOp): TextOp {
+  return isTextOp(value) ? value : fallback;
+}
 
 /** Условия WHERE по параметрам поиска (без быстрого поиска q). */
 export function filterConditions(query: EmployeeSearchQuery, p: SqlParams): string[] {
@@ -221,15 +304,22 @@ export function filterConditions(query: EmployeeSearchQuery, p: SqlParams): stri
       case 'text': {
         const value = params[f.name];
         if (typeof value === 'string') {
+          const op = textOpOf(params[`${f.name}Op`], 'contains');
           const v = NAME_FILTERS.has(f.name) ? normalizeName(value) : value;
-          conditions.push(sql.sql(p.add(likeContains(v))));
+          conditions.push(withOp(op, sql.sql(p.add(likePattern(op, v)))));
         }
         break;
       }
       case 'exact': {
         const value = params[f.name];
-        if (typeof value === 'string')
-          conditions.push(sql.sql(p.add(normalizeExactFilter(f.name, value))));
+        if (typeof value !== 'string') break;
+        const op = textOpOf(params[`${f.name}Op`], 'equals');
+        if (op === 'equals' || op === 'notEquals' || !sql.like) {
+          conditions.push(withOp(op, sql.sql(p.add(normalizeExactFilter(f.name, value)))));
+        } else {
+          const pattern = likePattern(op, normalizePartial(f.name, value));
+          conditions.push(withOp(op, sql.like(p.add(pattern))));
+        }
         break;
       }
       case 'ref': {

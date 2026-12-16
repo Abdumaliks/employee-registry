@@ -1,0 +1,301 @@
+/* Воронка колонки: меню «как в Excel». Классы с префиксом xf-. */
+
+/* Кнопка-воронка в шапке: квадрат 24×24; спящая — приглушённая, активная — залита основным цветом. */
+.ant-table-wrapper .ant-table-filter-trigger {
+  width: 24px;
+  height: 24px;
+  margin-block: -4px;
+  padding: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+}
+.ant-table-wrapper .ant-table-filter-trigger:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+.ant-table-wrapper .ant-table-filter-trigger.active {
+  color: #fff;
+  background: var(--xf-primary, #1677ff);
+}
+.ant-table-wrapper .ant-table-filter-trigger.active:hover {
+  color: #fff;
+  background: #4096ff;
+}
+.xf-count {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Окно */
+.xf-root {
+  position: relative;
+}
+.xf-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(26rem, calc(100vw - 2rem));
+  min-width: 15rem;
+  max-height: min(36rem, calc(100vh - 6rem));
+  padding: 6px;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  color: #334155;
+}
+.xf-title {
+  margin: 0;
+  padding: 2px 4px 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+.xf-commands {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0.01 auto;
+  min-height: 72px;
+  overflow-y: auto;
+}
+.xf-hr {
+  width: 100%;
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid #f1f5f9;
+  flex-shrink: 0;
+}
+
+/* Пункт меню */
+.xf-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.xf-item > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.xf-item:hover,
+.xf-item:focus-visible {
+  background: #f1f5f9;
+  outline: none;
+}
+.xf-item:disabled {
+  color: #cbd5e1;
+  cursor: default;
+  background: transparent;
+}
+.xf-item.xf-on {
+  background: #e6f4ff;
+  color: var(--xf-primary, #1677ff);
+  font-weight: 600;
+}
+.xf-item.xf-has-sub {
+  padding-right: 24px;
+}
+.xf-arrow {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 16px;
+}
+
+/* Подменю условий — сбоку от окна */
+.xf-sub {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: min(17rem, calc(100vw - 1rem));
+  max-height: min(30rem, calc(100vh - 1rem));
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow:
+    0 6px 16px rgba(15, 23, 42, 0.12),
+    0 3px 6px -4px rgba(15, 23, 42, 0.12);
+  font-size: 13px;
+}
+
+/* Список значений */
+.xf-values {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.xf-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.xf-row:hover {
+  background: #f8fafc;
+}
+.xf-row-head {
+  font-weight: 600;
+  border-bottom: 1px solid #f1f5f9;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+.xf-row-muted {
+  color: #64748b;
+  border-bottom: 1px solid #f1f5f9;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+.xf-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.xf-row-count {
+  font-size: 11px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+.xf-list {
+  flex: 1 1 auto;
+  min-height: 28px;
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 0;
+  border: 1px solid #f1f5f9;
+  border-radius: 6px;
+}
+.xf-frame[data-sized='true'] .xf-list {
+  max-height: none;
+}
+.xf-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.xf-toggle:hover {
+  background: #f1f5f9;
+}
+.xf-more {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.xf-hint {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 12px;
+  color: #d97706;
+}
+.xf-error {
+  margin: 0;
+  font-size: 12px;
+  color: #dc2626;
+}
+.xf-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px 0 0;
+  flex-shrink: 0;
+}
+
+/* Пользовательский автофильтр */
+.xf-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 4px 4px;
+}
+.xf-custom-lead {
+  margin: 0;
+  color: #475569;
+}
+.xf-custom-row {
+  display: flex;
+  gap: 8px;
+}
+.xf-custom-row > :first-child {
+  flex: 0 0 46%;
+}
+.xf-custom-row > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+.xf-custom-note {
+  margin: 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+/* Ручка размера */
+.xf-resize {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  width: 14px;
+  height: 14px;
+  color: #cbd5e1;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.xf-resize:hover {
+  color: #64748b;
+}
+
+/* Шапка таблицы с воронками: подпись в одну строку, как в Excel. */
+.xf-table .ant-table-thead > tr > th {
+  white-space: nowrap;
+}
+/* Отступы ячеек 10px по горизонтали — помещается больше колонок без прокрутки вбок. */
+.xf-table .ant-table-thead > tr > th,
+.xf-table .ant-table-tbody > tr > td {
+  padding-inline: 10px;
+}

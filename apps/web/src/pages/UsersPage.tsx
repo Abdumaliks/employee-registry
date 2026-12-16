@@ -17,6 +17,7 @@ import {
 } from 'antd';
 import { KeyRound, MoreHorizontal, Pencil, Plus } from 'lucide-react';
 import {
+  ORG_TIME_ZONE,
   PASSWORD_MIN_LENGTH,
   ROLE_CODES,
   ROLE_TITLES,
@@ -24,6 +25,7 @@ import {
   type RoleCode,
   type UpdateUserRequest,
   type UserListItem,
+  todayIn,
 } from '@employee-registry/shared';
 import { useAuth } from '../features/auth/auth-store.ts';
 import { api, ApiError } from '../shared/api/http.ts';
@@ -37,9 +39,48 @@ import { FilterBar, type FilterField } from '../shared/ui/filters/FilterBar.tsx'
 import { joinFilterValueLabels } from '../shared/ui/filters/filter-bar-rules.ts';
 import { PageTabs, PageToolbar, SearchField } from '../shared/ui/toolbar/PageToolbar.tsx';
 import { sheetDate } from '../shared/lib/xlsx.ts';
+import { useClientFunnels, type ClientColumn } from '../shared/ui/funnel/client-funnels.ts';
+import { withFunnel } from '../shared/ui/funnel/table-funnel.tsx';
 
 const ROLE_OPTIONS = ROLE_CODES.map((code) => ({ value: code, label: ROLE_TITLES[code] }));
 const PAGE_SIZES = [25, 50, 100];
+
+/** Метки состояния — те же, что в колонке «Состояние». */
+function stateLabels(u: UserListItem): string[] {
+  return [
+    u.isActive ? 'Активен' : 'Заблокирован',
+    ...(u.lockedUntil ? ['Вход закрыт'] : []),
+    ...(u.mustChangePassword ? ['Временный пароль'] : []),
+  ];
+}
+
+/**
+ * Воронки в шапке, как в Excel: все пользователи загружены, отбор и порядок — в браузере.
+ * Ключи — ключи колонок таблицы (ФИО — колонка «Пользователь», `user`).
+ */
+const USER_FUNNEL_COLUMNS: ClientColumn<UserListItem>[] = [
+  { key: 'user', kind: 'text', values: (u) => [u.fullName], sortValue: (u) => u.fullName },
+  { key: 'username', kind: 'text', values: (u) => [u.username], sortValue: (u) => u.username },
+  {
+    key: 'role',
+    kind: 'text',
+    values: (u) => [ROLE_TITLES[u.role]],
+    sortValue: (u) => ROLE_TITLES[u.role],
+  },
+  { key: 'state', kind: 'text', values: stateLabels },
+  {
+    key: 'lastLoginAt',
+    kind: 'date',
+    values: (u) => [u.lastLoginAt ? todayIn(ORG_TIME_ZONE, new Date(u.lastLoginAt)) : ''],
+    sortValue: (u) => u.lastLoginAt,
+  },
+  {
+    key: 'activeSessions',
+    kind: 'number',
+    values: (u) => [String(u.activeSessions)],
+    sortValue: (u) => u.activeSessions,
+  },
+];
 
 type UsersTab = 'all' | 'active' | 'blocked';
 const TABS: { value: UsersTab; label: string }[] = [
@@ -152,7 +193,7 @@ export function UsersPage() {
     },
     {
       ...col.text,
-      width: 300,
+      width: 268,
       ellipsis: false,
       title: 'Состояние',
       key: 'state',
@@ -169,6 +210,8 @@ export function UsersPage() {
     },
     {
       ...col.datetime,
+      // Шире пресета: рядом с подписью — воронка колонки.
+      width: 172,
       title: 'Последний вход',
       dataIndex: 'lastLoginAt',
       key: 'lastLoginAt',
@@ -262,7 +305,16 @@ export function UsersPage() {
       ),
     [users.data, tab, roles, onlyTemporary, onlyLocked, query],
   );
-  const paged = useClientPage(found, PAGE_SIZES);
+  // Воронки колонок — поверх вкладки, поиска и «+ Фильтр»: на экране и в Excel — одно и то же.
+  const funnels = useClientFunnels(found, USER_FUNNEL_COLUMNS);
+  const shown = funnels.rows;
+  const paged = useClientPage(shown, PAGE_SIZES);
+  const funnelColumns = columns.map((c) => ({
+    ...c,
+    ...withFunnel(c, funnels.funnelFor(c.key)),
+    key: c.key,
+    title: c.title,
+  }));
   const toFirstPage = () => paged.setPage(1);
 
   const filterFields: FilterField[] = [
@@ -325,7 +377,7 @@ export function UsersPage() {
       ),
     },
   ];
-  const hasFilters = query !== '' || filterFields.some((f) => f.active);
+  const hasFilters = query !== '' || funnels.anyActive || filterFields.some((f) => f.active);
   const resetFilters = () => {
     setRoles([]);
     setOnlyTemporary(false);
@@ -379,7 +431,7 @@ export function UsersPage() {
             <TableTools layout={layout} />
             <ExcelButton
               onClick={() => setExportOpen(true)}
-              disabled={found.length === 0}
+              disabled={shown.length === 0}
               disabledReason="Нечего выгружать: список пуст"
             />
             <Button
@@ -397,7 +449,7 @@ export function UsersPage() {
         label="Пользователи"
         layout={layout}
         rowKey={(u) => u.id}
-        columns={columns}
+        columns={funnelColumns}
         dataSource={paged.rows}
         loading={users.isPending}
         refreshing={users.isFetching}
@@ -421,6 +473,7 @@ export function UsersPage() {
                     onClick={() => {
                       setSearch('');
                       resetFilters();
+                      funnels.clearAll();
                     }}
                   >
                     Сбросить фильтры
@@ -449,9 +502,9 @@ export function UsersPage() {
           title="Выгрузка пользователей в Excel"
           columns={exportColumns}
           screenKeys={exportColumns.filter((c) => !layout.hidden.has(c.key)).map((c) => c.key)}
-          previewRows={found}
-          rowCount={found.length}
-          loadRows={() => Promise.resolve(found)}
+          previewRows={shown}
+          rowCount={shown.length}
+          loadRows={() => Promise.resolve(shown)}
           fileName="polzovateli"
           sheetName="Пользователи"
         />

@@ -33,3 +33,8 @@ apps/web/playwright-report/
 
 # Офлайн-пакет
 offline/
+
+# Служебные папки инструментов разработчика
+.claude/
+.playwright-mcp/
+apps/web/demo-results/

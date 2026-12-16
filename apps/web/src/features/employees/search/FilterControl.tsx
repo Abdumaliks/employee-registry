@@ -113,7 +113,15 @@ export function FilterControl({ filter: f, values, dict, onChange }: Props) {
           value={values[f.name] ?? ''}
           minLength={f.kind === 'text' ? 2 : 0}
           placeholder={f.kind === 'text' ? 'Содержит… (от 2 символов)' : 'Точное значение'}
-          onCommit={(v) => onChange({ [f.name]: v || null })}
+          // Условие из воронки (<имя>Op: «начинается с»…) держится, пока значение не изменили:
+          // в окне пилюли поле — простое «содержит», и старое условие исказило бы новый поиск.
+          onCommit={(v) =>
+            onChange(
+              v === (values[f.name] ?? '')
+                ? { [f.name]: v || null }
+                : { [f.name]: v || null, [`${f.name}Op`]: null },
+            )
+          }
         />
       );
     case 'ref': {

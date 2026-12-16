@@ -25,7 +25,9 @@ import {
   TAB_FILTER,
   useEmployeeFilterFields,
 } from '../features/employees/search/use-filter-fields.tsx';
+import { employeeListFunnels } from '../features/employees/search/list-funnels.ts';
 import { api, ApiError } from '../shared/api/http.ts';
+import { withFunnel } from '../shared/ui/funnel/table-funnel.tsx';
 import { FilterBar } from '../shared/ui/filters/FilterBar.tsx';
 import { PageTabs, PageToolbar, SearchField } from '../shared/ui/toolbar/PageToolbar.tsx';
 import { OrDash, PersonCell } from '../shared/ui/table/cells.tsx';
@@ -212,7 +214,7 @@ export function EmployeesListPage() {
   const baseColumns: DataColumn<EmployeeListItem>[] = [
     {
       ...col.person,
-      width: 240,
+      width: 216,
       title: 'ФИО',
       key: 'fullName',
       fixed: 'left',
@@ -233,7 +235,7 @@ export function EmployeesListPage() {
     },
     {
       ...col.code,
-      width: 90,
+      width: 112,
       title: 'Таб. №',
       dataIndex: 'personnelNumber',
       key: 'personnelNumber',
@@ -243,7 +245,7 @@ export function EmployeesListPage() {
     },
     {
       ...col.date,
-      width: 136,
+      width: 160,
       title: 'Дата рождения',
       dataIndex: 'birthDate',
       key: 'birthDate',
@@ -253,7 +255,7 @@ export function EmployeesListPage() {
     },
     {
       ...col.text,
-      width: 160,
+      width: 140,
       title: 'Должность',
       dataIndex: 'positionName',
       key: 'positionName',
@@ -262,7 +264,7 @@ export function EmployeesListPage() {
     },
     {
       ...col.text,
-      width: 170,
+      width: 150,
       title: 'Подразделение',
       dataIndex: 'departmentName',
       key: 'departmentName',
@@ -271,7 +273,7 @@ export function EmployeesListPage() {
     },
     {
       ...col.date,
-      width: 124,
+      width: 148,
       title: 'Дата приёма',
       dataIndex: 'hireDate',
       key: 'hireDate',
@@ -281,7 +283,7 @@ export function EmployeesListPage() {
     },
     {
       ...col.status,
-      width: 130,
+      width: 120,
       title: 'Статус',
       key: 'status',
       exportValue: (r) => r.statusName,
@@ -305,10 +307,20 @@ export function EmployeesListPage() {
       render: (v: string | null) => <OrDash value={v ? formatUzPhone(v) : null} />,
     },
   ];
+  // Воронки в шапке, как в Excel: пишут те же параметры поиска в адрес, что и «+ Фильтр».
+  const funnels = employeeListFunnels({
+    filters,
+    update,
+    sort,
+    order,
+    sortExplicit: sortParam !== null,
+    dictionaries,
+  });
   const columns = baseColumns.map((c) => {
     const key = SORTABLE[c.key];
     const sortOrder: SortOrder = key === sort ? (order === 'asc' ? 'ascend' : 'descend') : null;
-    return key ? { ...c, sortOrder } : c;
+    const sorted = key ? { ...c, sortOrder } : c;
+    return { ...sorted, ...withFunnel(sorted, funnels[c.key] ?? null), key: c.key, title: c.title };
   });
   const layout = useTableLayout('employees', columns);
 

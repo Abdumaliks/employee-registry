@@ -46,10 +46,16 @@ async function date(page: Page, field: string, value: string): Promise<void> {
 function uniqueRun() {
   const n = Date.now() % 1_000_000;
   const letters = 'бвгдклмнпрст';
-  const suffix = [...String(n).slice(-3)].map((d) => letters[Number(d)]).join('');
+  const suffix = [...String(n).padStart(6, '0')].map((d) => letters[Number(d)]).join('');
   return {
     lastName: `Проверкин${suffix}`,
-    pinfl: buildPinfl('1994-05-20', 'M', '321', String(n % 1000)),
+    // Код региона и порядковый номер — 10⁶ вариантов: прогоны на одной базе не совпадают.
+    pinfl: buildPinfl(
+      '1994-05-20',
+      'M',
+      String(Math.floor(n / 1000) % 1000).padStart(3, '0'),
+      String(n % 1000).padStart(3, '0'),
+    ),
     docNumber: String(1_000_000 + (n % 9_000_000)).slice(0, 7),
     phone: `99${String(n).padStart(7, '0').slice(-7)}`,
     contract: `ТД-E2E/${n}`,
@@ -183,6 +189,54 @@ test.describe('Кадровик', () => {
     await expect(
       page.getByRole('navigation', { name: 'Разделы анкеты' }).getByText('А. Личные данные'),
     ).toBeVisible();
+  });
+
+  test('воронки колонок: статус — список значений, ФИО — условие «начинается с», дата — период', async () => {
+    await page.goto('/employees');
+    const header = (name: RegExp) => page.getByRole('columnheader', { name });
+    // Окно воронки закрывается с анимацией: следующее открываем, когда прежнее исчезло.
+    const closed = () => expect(page.getByTestId('column-funnel')).toHaveCount(0);
+
+    // Статус: снять «Уволен» → в адресе остальные статусы, на воронке — их число.
+    await header(/Статус/)
+      .getByTestId('col-filter')
+      .click();
+    await page.getByTestId('funnel-values').getByText('Уволен', { exact: true }).click();
+    await page.getByTestId('funnel-ok').click();
+    await expect(page).toHaveURL(/statusId=/);
+    await closed();
+    await expect(header(/Статус/).getByTestId('col-filter')).toHaveText('3');
+
+    // ФИО: Текстовые фильтры › Начинается с… — условие уходит на сервер.
+    await header(/ФИО/).getByTestId('col-filter').click();
+    await page.getByTestId('funnel-cond-menu').click();
+    await page.getByTestId('funnel-cond-begins').click();
+    await page.getByLabel('Значение условия 1').fill('абд');
+    await page.getByTestId('funnel-custom').getByRole('button', { name: 'OK' }).click();
+    await expect(page).toHaveURL(/fullNameOp=begins/);
+    await closed();
+    await expect(page.getByText('ФИО: начинается с «абд»')).toBeVisible();
+    for (const name of await page.locator('tbody td:nth-child(2) a').allInnerTexts()) {
+      expect(name.toLowerCase().startsWith('абд')).toBe(true);
+    }
+
+    // Дата рождения: Фильтры по дате › Между… → диапазон в адресе.
+    await header(/Дата рождения/)
+      .getByTestId('col-filter')
+      .click();
+    await page.getByTestId('funnel-cond-menu').click();
+    await page.getByTestId('funnel-sub').waitFor();
+    await page.getByTestId('funnel-period-thisYear').click();
+    await closed();
+    await expect(page).toHaveURL(/birthDateFrom=\d{4}-01-01&birthDateTo=\d{4}-12-31/);
+
+    // «Удалить фильтр из столбца» снимает только эту колонку.
+    await header(/Статус/)
+      .getByTestId('col-filter')
+      .click();
+    await page.getByTestId('funnel-clear').click();
+    await expect(page).not.toHaveURL(/statusId=/);
+    await expect(page).toHaveURL(/fullNameOp=begins/);
   });
 
   test('уход с несохранённой анкеты требует подтверждения', async () => {

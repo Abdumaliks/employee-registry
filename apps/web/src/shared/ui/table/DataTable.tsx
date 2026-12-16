@@ -184,6 +184,7 @@ export function DataTable<T extends object>({
       data-refreshing={refreshing && !loading ? 'true' : undefined}
     >
       <Table<T>
+        className="xf-table"
         rowKey={rowKey}
         columns={antColumns}
         dataSource={showState ? [] : dataSource}

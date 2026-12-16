@@ -13,7 +13,8 @@
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "test:e2e": "playwright test --project=chromium",
-    "test:e2e:all": "playwright test"
+    "test:e2e:all": "playwright test",
+    "demo:record": "playwright test --config playwright.demo.config.ts"
   },
   "dependencies": {
     "@employee-registry/shared": "workspace:*",

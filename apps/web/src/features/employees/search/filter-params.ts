@@ -6,9 +6,13 @@ import {
   DICTIONARY_NAMES,
   EMPLOYEE_FILTERS,
   formatDateRu,
+  supportsTextOp,
+  TEXT_OP_LABELS,
+  TEXT_OPS,
   type DictionaryLookup,
   type DictionaryName,
   type FilterDefinition,
+  type TextOp,
 } from '@employee-registry/shared';
 
 export const FILTERS: readonly FilterDefinition[] = EMPLOYEE_FILTERS;
@@ -17,11 +21,20 @@ export function isDictionaryName(name: string | undefined): name is DictionaryNa
   return (DICTIONARY_NAMES as readonly string[]).includes(name ?? '');
 }
 
-/** Параметры строки запроса, относящиеся к фильтру. */
-export function paramNames(f: FilterDefinition): string[] {
+/** Параметры значения фильтра (без условия Op). */
+function valueParamNames(f: FilterDefinition): string[] {
   if (f.kind === 'dateRange') return [`${f.name}From`, `${f.name}To`];
   if (f.kind === 'numberRange') return [`${f.name}Min`, `${f.name}Max`];
   return [f.name];
+}
+
+/** Параметры строки запроса, относящиеся к фильтру, включая условие <имя>Op. */
+export function paramNames(f: FilterDefinition): string[] {
+  return supportsTextOp(f) ? [...valueParamNames(f), `${f.name}Op`] : valueParamNames(f);
+}
+
+function textOpOf(value: string | undefined): TextOp | null {
+  return TEXT_OPS.find((op) => op === value) ?? null;
 }
 
 export const FILTER_PARAM_NAMES: ReadonlySet<string> = new Set(FILTERS.flatMap(paramNames));
@@ -48,7 +61,7 @@ export function readFilters(params: URLSearchParams, allowSensitive = true): Fil
 }
 
 export function isActive(f: FilterDefinition, values: FilterValues): boolean {
-  return paramNames(f).some((p) => Boolean(values[p]));
+  return valueParamNames(f).some((p) => Boolean(values[p]));
 }
 
 /** Человекочитаемое значение активного фильтра для метки. */
@@ -81,7 +94,11 @@ export function describeFilter(
     }
     case 'boolean':
       return values[f.name] === 'true' ? 'да' : 'нет';
-    default:
-      return f.name === 'managerId' ? 'выбран' : (values[f.name] ?? '');
+    default: {
+      if (f.name === 'managerId') return 'выбран';
+      const op = textOpOf(values[`${f.name}Op`]);
+      const value = values[f.name] ?? '';
+      return op ? `${TEXT_OP_LABELS[op]} «${value}»` : value;
+    }
   }
 }
