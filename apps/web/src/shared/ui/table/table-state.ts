@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react';
 import {
   clampWidth,
   parseTableLayout,
@@ -67,7 +75,14 @@ export interface TableLayoutState {
   isDefault: boolean;
   toggle: (key: string) => void;
   setWidth: (key: string, width: number) => void;
+  /** Несколько ширин за раз — «Подогнать колонки». */
+  setWidths: (widths: Record<string, number>) => void;
   reset: () => void;
+  /**
+   * «Подогнать колонки»: функцию кладёт сюда сама таблица (ей нужен DOM для замера), вызывают кнопка ⇆
+   * в тулбаре и пункт меню «Колонки». `null`, пока таблицы нет на экране (вид «карточки»).
+   */
+  fitRef: RefObject<(() => void) | null>;
 }
 
 /**
@@ -112,10 +127,30 @@ export function useTableLayout(
       setLayout((prev) => ({ ...prev, widths: { ...prev.widths, [key]: clampWidth(width) } })),
     [],
   );
+  const setWidths = useCallback(
+    (next: Record<string, number>) =>
+      setLayout((prev) => {
+        const widths = { ...prev.widths };
+        for (const [key, width] of Object.entries(next)) widths[key] = clampWidth(width);
+        return { ...prev, widths };
+      }),
+    [],
+  );
   const reset = useCallback(() => setLayout(defaults), [defaults]);
   const hidden = useMemo(() => new Set(layout.hidden), [layout.hidden]);
+  const fitRef = useRef<(() => void) | null>(null);
 
-  return { columns, hidden, widths: layout.widths, isDefault, toggle, setWidth, reset };
+  return {
+    columns,
+    hidden,
+    widths: layout.widths,
+    isDefault,
+    toggle,
+    setWidth,
+    setWidths,
+    reset,
+    fitRef,
+  };
 }
 
 // ── Постраничный показ списка, который пришёл целиком ──

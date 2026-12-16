@@ -104,6 +104,53 @@ export function sameLayout(a: TableLayout, b: TableLayout): boolean {
   );
 }
 
+/**
+ * «Подогнать колонки» (из sarbon-frontend, columnAutofit.ts): все колонки ровно в `available` пикселей.
+ *
+ * Roomy: each column gets its content width and the leftover is spread in proportion to it.
+ * Tight: columns that need less than an equal share keep their content width, and what is left
+ * is divided among the greedy ones in proportion to their need — so short columns («№», status) are
+ * never truncated to pay for a long one.
+ */
+export function fitAllColumns(
+  needs: Record<string, number>,
+  keys: readonly string[],
+  available: number,
+  min: number,
+): Record<string, number> {
+  if (!keys.length || available <= 0) return needs;
+  const need = (k: string) => Math.max(min, needs[k] ?? min);
+  const needSum = keys.reduce((sum, k) => sum + need(k), 0);
+  const out: Record<string, number> = {};
+
+  if (needSum <= available) {
+    const extra = available - needSum;
+    for (const k of keys) out[k] = need(k) + (extra * need(k)) / needSum;
+  } else {
+    let remaining = available;
+    let open = [...keys];
+    for (;;) {
+      const share = remaining / open.length;
+      const small = open.filter((k) => need(k) <= share);
+      if (!small.length || small.length === open.length) break;
+      for (const k of small) {
+        out[k] = need(k);
+        remaining -= need(k);
+      }
+      open = open.filter((k) => !small.includes(k));
+    }
+    const openSum = open.reduce((sum, k) => sum + need(k), 0);
+    for (const k of open) out[k] = Math.max(min, (remaining * need(k)) / openSum);
+  }
+
+  const width = (k: string) => out[k] ?? min;
+  for (const k of keys) out[k] = Math.round(width(k));
+  // Остаток от округления — самой широкой колонке, там пиксель заметен меньше всего.
+  const widest = keys.reduce((a, b) => (width(b) > width(a) ? b : a));
+  out[widest] = width(widest) + available - keys.reduce((sum, k) => sum + width(k), 0);
+  return out;
+}
+
 /** Инициалы для аватара в колонке «человек»: «Иванов Тимур» → «ИТ». */
 export function initials(...parts: (string | null | undefined)[]): string {
   return parts

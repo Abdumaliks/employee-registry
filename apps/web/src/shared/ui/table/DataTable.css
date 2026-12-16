@@ -431,27 +431,6 @@
   }
 }
 
-/* ── тулбар над таблицей: поиск слева, инструменты таблицы справа, 36px ── */
-.er-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.er-toolbar-search {
-  flex: 1 1 320px;
-  max-width: 520px;
-}
-
-.er-toolbar-end {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
 .er-tool-badge {
   position: absolute;
   top: -6px;
@@ -505,7 +484,7 @@
 
 .er-columns-menu-foot {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   margin-top: 4px;
   padding: 8px 4px 0;
   border-top: 1px solid var(--er-border);
@@ -517,14 +496,7 @@
   }
   .er-col-resize,
   .er-table-foot .er-table-pager,
-  .er-table-foot-size,
-  .er-toolbar {
+  .er-table-foot-size {
     display: none !important;
   }
-}
-
-/* Переключатель плотности: дорожка Segmented того же цвета, что фон страницы, — даём ей рамку. */
-.er-density.ant-segmented {
-  border: 1px solid var(--er-border);
-  background-color: var(--er-surface-muted);
 }

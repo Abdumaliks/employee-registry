@@ -5,8 +5,17 @@ import {
   LeftOutlined,
   RightOutlined,
 } from '@ant-design/icons';
-import type { HTMLAttributes, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
-import { pagerItems, shownRange } from './table-logic.ts';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type HTMLAttributes,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
+import type { SheetValue } from '../../lib/xlsx.ts';
+import { measureAutofitWidth, measureAutofitWidths } from './column-measure.ts';
+import { fitAllColumns, MIN_COLUMN_WIDTH, pagerItems, shownRange } from './table-logic.ts';
 import { useTableDensity, type LayoutColumn, type TableLayoutState } from './table-state.ts';
 import './DataTable.css';
 
@@ -14,7 +23,11 @@ import './DataTable.css';
  * Колонка единой таблицы: обычная колонка AntD с обязательными `key` и строковым `title`
  * (подпись нужна и шапке, и меню «Колонки»). Ширину задаёт пресет `col.*` или страница.
  */
-export type DataColumn<T> = Omit<TableColumnType<T>, 'key' | 'title'> & LayoutColumn;
+export type DataColumn<T> = Omit<TableColumnType<T>, 'key' | 'title'> &
+  LayoutColumn & {
+    /** Значение ячейки в Excel (число и дата — типизированно). Без него колонка в файл не идёт. */
+    exportValue?: (row: T) => SheetValue;
+  };
 
 export interface TableStateText {
   title: string;
@@ -72,6 +85,41 @@ export function DataTable<T extends object>({
   footer,
 }: DataTableProps<T>) {
   const density = useTableDensity();
+  const rootRef = useRef<HTMLElement>(null);
+  const { setWidths, fitRef } = layout;
+
+  // «Подогнать колонки», как в sarbon: каждая колонка — по самому широкому значению, а всё вместе — ровно
+  // в ширину карточки (лишнее раздаётся пропорционально, нехватка — у самых длинных). «№» и закреплённые
+  // справа действия своей ширины не меняют.
+  const fitAll = useCallback(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const header = Array.from(
+      root.querySelectorAll<HTMLTableCellElement>(
+        '.ant-table-thead > tr > th:not(.ant-table-cell-scrollbar)',
+      ),
+    );
+    const fit = header.filter((th) => th.dataset.fit === 'true' && th.dataset.colKey);
+    if (fit.length === 0) return;
+    const keys = fit.map((th) => th.dataset.colKey ?? '');
+    const measured = measureAutofitWidths(fit);
+    const needs: Record<string, number> = {};
+    keys.forEach((key, i) => {
+      needs[key] = measured[i] ?? fit[i]?.getBoundingClientRect().width ?? MIN_COLUMN_WIDTH;
+    });
+    const fixed = header
+      .filter((th) => !fit.includes(th))
+      .reduce((sum, th) => sum + th.getBoundingClientRect().width, 0);
+    setWidths(fitAllColumns(needs, keys, root.clientWidth - fixed, MIN_COLUMN_WIDTH));
+  }, [setWidths]);
+
+  useEffect(() => {
+    fitRef.current = fitAll;
+    return () => {
+      if (fitRef.current === fitAll) fitRef.current = null;
+    };
+  }, [fitRef, fitAll]);
+
   const visible = columns.filter((c) => !layout.hidden.has(c.key));
   const keyFixedLeft = visible.some((c) => c.fixed === 'left' || c.fixed === true);
 
@@ -92,6 +140,7 @@ export function DataTable<T extends object>({
         ...column,
         width,
         onHeaderCell: (): HeaderCellExtra => ({
+          colKey: column.key,
           onResizeWidth: resizable
             ? (next: number) => layout.setWidth(column.key, next)
             : undefined,
@@ -132,6 +181,7 @@ export function DataTable<T extends object>({
 
   return (
     <section
+      ref={rootRef}
       className="er-table"
       aria-label={label}
       aria-busy={loading || refreshing}
@@ -161,14 +211,26 @@ export function DataTable<T extends object>({
 // ── Шапка: ручка ширины на правой границе колонки ──
 
 /** Что колонка передаёт ячейке своей шапки (через `onHeaderCell`). */
-type HeaderCellExtra = HTMLAttributes<HTMLElement> & { onResizeWidth?: (width: number) => void };
+type HeaderCellExtra = HTMLAttributes<HTMLElement> & {
+  colKey?: string;
+  onResizeWidth?: (width: number) => void;
+};
 type HeaderCellProps = HTMLAttributes<HTMLTableCellElement> & {
+  colKey?: string;
   onResizeWidth?: (width: number) => void;
 };
 
-/** Ячейка шапки с ручкой ширины. Щелчок по ручке не сортирует колонку. */
-function ResizableHeaderCell({ onResizeWidth, children, ...rest }: HeaderCellProps) {
-  if (!onResizeWidth) return <th {...rest}>{children}</th>;
+/**
+ * Ячейка шапки с ручкой ширины: тянуть — менять ширину, двойной щелчок — подогнать по содержимому
+ * (как в Excel). Щелчок по ручке не сортирует колонку.
+ */
+function ResizableHeaderCell({ colKey, onResizeWidth, children, ...rest }: HeaderCellProps) {
+  if (!onResizeWidth)
+    return (
+      <th {...rest} data-col-key={colKey}>
+        {children}
+      </th>
+    );
 
   const start = (event: ReactPointerEvent<HTMLSpanElement>) => {
     const th = event.currentTarget.parentElement;
@@ -191,13 +253,19 @@ function ResizableHeaderCell({ onResizeWidth, children, ...rest }: HeaderCellPro
   };
 
   return (
-    <th {...rest}>
+    <th {...rest} data-col-key={colKey} data-fit="true">
       {children}
       <span
         className="er-col-resize"
         aria-hidden
         onPointerDown={start}
         onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          const th = e.currentTarget.parentElement;
+          const width = th instanceof HTMLTableCellElement ? measureAutofitWidth(th) : null;
+          if (width) onResizeWidth(width);
+        }}
       />
     </th>
   );

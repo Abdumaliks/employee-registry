@@ -1,0 +1,107 @@
+/* Тулбар и ряд вкладок страницы — как в sarbon-frontend (PageToolbar / PageTabsRow): 36px, зазор 12px. */
+
+.er-tabs-row,
+.er-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.er-tabs-row-tabs {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.er-tabs-row-actions,
+.er-toolbar-actions {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-left: auto;
+}
+
+/* Поиск растягивается, но не шире читаемого: растянутый на всю строку, он выталкивал действия вниз. */
+.er-toolbar-search {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .er-toolbar-search {
+    width: auto;
+    min-width: 16rem;
+    max-width: 28rem;
+    flex: 1;
+  }
+}
+
+.er-toolbar-filters {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Строка пилюль фильтров под тулбаром; пустая — не занимает места. */
+.er-toolbar-pills {
+  flex-basis: 100%;
+}
+
+.er-toolbar-pills:empty {
+  display: none;
+}
+
+.er-search-icon {
+  color: var(--er-text-muted);
+}
+
+/* Значки инструментов: квадрат 36px, счётчик в углу. */
+.er-tool-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.er-tool-button.ant-btn {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.er-tool-button[data-active='true'].ant-btn {
+  border-color: var(--er-primary);
+  color: var(--er-primary);
+}
+
+/* Сегменты из одних значков: значок по центру 36px-дорожки (иначе под ним строка пустого текста). */
+.er-icon-segmented .ant-segmented-item-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 12px;
+}
+
+.er-icon-segmented .ant-segmented-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 !important;
+}
+
+.er-icon-segmented .ant-segmented-item-icon + * {
+  display: none;
+}
+
+@media print {
+  .er-tabs-row,
+  .er-toolbar {
+    display: none !important;
+  }
+}

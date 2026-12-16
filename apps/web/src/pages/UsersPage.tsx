@@ -3,18 +3,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   App,
   Button,
-  ConfigProvider,
   Form,
   Input,
   Modal,
+  Segmented,
   Select,
   Space,
+  Switch,
   Tag,
   Typography,
   type FormInstance,
   type MenuProps,
 } from 'antd';
-import { EditOutlined, KeyOutlined, MoreOutlined } from '@ant-design/icons';
+import { EditOutlined, KeyOutlined, MoreOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   PASSWORD_MIN_LENGTH,
   ROLE_CODES,
@@ -30,10 +31,33 @@ import { EmptyValue, PersonCell, RowActionButton } from '../shared/ui/table/cell
 import { col } from '../shared/ui/table/columns.ts';
 import { DataTable, TableFooter, type DataColumn } from '../shared/ui/table/DataTable.tsx';
 import { useClientPage, useTableLayout } from '../shared/ui/table/table-state.ts';
-import { TableTools } from '../shared/ui/table/TableTools.tsx';
+import { TableExportModal, type ExportColumn } from '../shared/ui/table/TableExportModal.tsx';
+import { ExcelButton, TableTools } from '../shared/ui/table/TableTools.tsx';
+import { FilterBar, type FilterField } from '../shared/ui/filters/FilterBar.tsx';
+import { joinFilterValueLabels } from '../shared/ui/filters/filter-bar-rules.ts';
+import { PageTabs, PageToolbar, SearchField } from '../shared/ui/toolbar/PageToolbar.tsx';
+import { sheetDate } from '../shared/lib/xlsx.ts';
 
 const ROLE_OPTIONS = ROLE_CODES.map((code) => ({ value: code, label: ROLE_TITLES[code] }));
 const PAGE_SIZES = [25, 50, 100];
+
+type UsersTab = 'all' | 'active' | 'blocked';
+const TABS: { value: UsersTab; label: string }[] = [
+  { value: 'all', label: 'Все' },
+  { value: 'active', label: 'Активные' },
+  { value: 'blocked', label: 'Заблокированные' },
+];
+
+/** Состояние одной строкой — для Excel, где пилюль нет. */
+function stateText(u: UserListItem): string {
+  return [
+    u.isActive ? 'Активен' : 'Заблокирован',
+    u.lockedUntil ? `вход закрыт до ${formatDateTime(u.lockedUntil)}` : null,
+    u.mustChangePassword ? 'временный пароль' : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
 
 function formatDateTime(value: string): string {
   return new Date(value).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
@@ -89,6 +113,7 @@ export function UsersPage() {
       key: 'user',
       fixed: 'left',
       hideable: false,
+      exportValue: (u) => u.fullName,
       render: (_, u) => {
         const [last, first] = u.fullName.split(/\s+/);
         return (
@@ -113,6 +138,7 @@ export function UsersPage() {
       key: 'username',
       // Логин уже под ФИО; отдельной колонкой — для компактной плотности, где подстрок нет.
       defaultHidden: true,
+      exportValue: (u) => u.username,
       render: (v: string) => <Typography.Text code>{v}</Typography.Text>,
     },
     {
@@ -121,6 +147,7 @@ export function UsersPage() {
       title: 'Роль',
       dataIndex: 'role',
       key: 'role',
+      exportValue: (u) => ROLE_TITLES[u.role],
       render: (role: RoleCode) => ROLE_TITLES[role],
     },
     {
@@ -129,6 +156,7 @@ export function UsersPage() {
       ellipsis: false,
       title: 'Состояние',
       key: 'state',
+      exportValue: stateText,
       render: (_, u) => (
         <Space size={4} wrap={false}>
           {u.isActive ? <Tag color="green">Активен</Tag> : <Tag color="red">Заблокирован</Tag>}
@@ -144,6 +172,7 @@ export function UsersPage() {
       title: 'Последний вход',
       dataIndex: 'lastLoginAt',
       key: 'lastLoginAt',
+      exportValue: (u) => sheetDate(u.lastLoginAt),
       render: (v: string | null) =>
         v ? (
           <span className="er-cell-num">{formatDateTime(v)}</span>
@@ -156,6 +185,7 @@ export function UsersPage() {
       title: 'Сеансы',
       dataIndex: 'activeSessions',
       key: 'activeSessions',
+      exportValue: (u) => u.activeSessions,
       render: (v: number) => <span className="er-cell-num">{v}</span>,
     },
     {
@@ -210,61 +240,158 @@ export function UsersPage() {
   ];
   const layout = useTableLayout('users', columns);
 
-  // Список пользователей короткий и приходит целиком: поиск и страницы — в браузере.
+  // Список пользователей короткий и приходит целиком: вкладки, поиск, фильтры и страницы — в браузере.
+  const [tab, setTab] = useState<UsersTab>('all');
   const [search, setSearch] = useState('');
+  const [roles, setRoles] = useState<RoleCode[]>([]);
+  const [onlyTemporary, setOnlyTemporary] = useState(false);
+  const [onlyLocked, setOnlyLocked] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const query = useDeferredValue(search.trim().toLocaleLowerCase('ru-RU'));
   const found = useMemo(
     () =>
       (users.data ?? []).filter(
         (u) =>
-          !query ||
-          u.username.toLocaleLowerCase('ru-RU').includes(query) ||
-          u.fullName.toLocaleLowerCase('ru-RU').includes(query),
+          (tab === 'all' || (tab === 'active') === u.isActive) &&
+          (roles.length === 0 || roles.includes(u.role)) &&
+          (!onlyTemporary || u.mustChangePassword) &&
+          (!onlyLocked || u.lockedUntil !== null) &&
+          (!query ||
+            u.username.toLocaleLowerCase('ru-RU').includes(query) ||
+            u.fullName.toLocaleLowerCase('ru-RU').includes(query)),
       ),
-    [users.data, query],
+    [users.data, tab, roles, onlyTemporary, onlyLocked, query],
   );
   const paged = useClientPage(found, PAGE_SIZES);
+  const toFirstPage = () => paged.setPage(1);
+
+  const filterFields: FilterField[] = [
+    {
+      key: 'role',
+      label: 'Роль',
+      active: roles.length > 0,
+      valueLabel: joinFilterValueLabels(roles.map((r) => ROLE_TITLES[r])),
+      onClear: () => setRoles([]),
+      control: (
+        <Select<RoleCode[]>
+          mode="multiple"
+          autoFocus
+          value={roles}
+          onChange={(v) => {
+            setRoles(v);
+            toFirstPage();
+          }}
+          options={ROLE_OPTIONS}
+          placeholder="Любая роль"
+          allowClear
+          style={{ width: '100%' }}
+        />
+      ),
+    },
+    {
+      key: 'temporary',
+      label: 'Временный пароль',
+      hint: 'Ещё не сменили пароль после выдачи',
+      flag: true,
+      active: onlyTemporary,
+      onClear: () => setOnlyTemporary(false),
+      control: (
+        <Switch
+          size="small"
+          checked={onlyTemporary}
+          onChange={(v) => {
+            setOnlyTemporary(v);
+            toFirstPage();
+          }}
+        />
+      ),
+    },
+    {
+      key: 'locked',
+      label: 'Вход закрыт',
+      hint: 'После неудачных попыток входа',
+      flag: true,
+      active: onlyLocked,
+      onClear: () => setOnlyLocked(false),
+      control: (
+        <Switch
+          size="small"
+          checked={onlyLocked}
+          onChange={(v) => {
+            setOnlyLocked(v);
+            toFirstPage();
+          }}
+        />
+      ),
+    },
+  ];
+  const hasFilters = query !== '' || filterFields.some((f) => f.active);
+  const resetFilters = () => {
+    setRoles([]);
+    setOnlyTemporary(false);
+    setOnlyLocked(false);
+    toFirstPage();
+  };
+  const exportColumns: ExportColumn<UserListItem>[] = columns.flatMap((c) =>
+    c.exportValue ? [{ key: c.key, title: c.title, value: c.exportValue }] : [],
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 16,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            Пользователи
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            Блокировка, смена роли и новый пароль сразу завершают все сеансы пользователя
-          </Typography.Text>
-        </div>
-        <Button type="primary" onClick={() => setDialog({ kind: 'create' })}>
-          + Новый пользователь
-        </Button>
+      <div>
+        <Typography.Title level={3} style={{ margin: 0 }}>
+          Пользователи
+        </Typography.Title>
+        <Typography.Text type="secondary">
+          Блокировка, смена роли и новый пароль сразу завершают все сеансы пользователя
+        </Typography.Text>
       </div>
 
-      <ConfigProvider theme={{ token: { controlHeight: 36 } }}>
-        <div className="er-toolbar">
-          <Input.Search
-            className="er-toolbar-search"
+      <PageTabs
+        tabs={
+          <Segmented<UsersTab>
+            aria-label="Состояние пользователя"
+            value={tab}
+            onChange={(v) => {
+              setTab(v);
+              toFirstPage();
+            }}
+            options={TABS}
+          />
+        }
+      />
+
+      <PageToolbar
+        search={
+          <SearchField
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              paged.setPage(1);
+            onChange={(v) => {
+              setSearch(v);
+              toFirstPage();
             }}
             placeholder="Логин или ФИО"
-            allowClear
-            aria-label="Поиск пользователя"
+            label="Поиск пользователя"
           />
-          <TableTools layout={layout} />
-        </div>
-      </ConfigProvider>
+        }
+        filters={<FilterBar fields={filterFields} onReset={resetFilters} collapse />}
+        actions={
+          <>
+            <TableTools layout={layout} />
+            <ExcelButton
+              onClick={() => setExportOpen(true)}
+              disabled={found.length === 0}
+              disabledReason="Нечего выгружать: список пуст"
+            />
+            <Button
+              type="primary"
+              icon={<PlusOutlined aria-hidden />}
+              onClick={() => setDialog({ kind: 'create' })}
+            >
+              Новый пользователь
+            </Button>
+          </>
+        }
+      />
 
       <DataTable<UserListItem>
         label="Пользователи"
@@ -285,13 +412,22 @@ export function UsersPage() {
             : null
         }
         empty={
-          query
+          hasFilters
             ? {
                 title: 'Ничего не найдено',
-                hint: 'Проверьте логин или ФИО',
-                action: <Button onClick={() => setSearch('')}>Сбросить поиск</Button>,
+                hint: 'Проверьте логин, ФИО или фильтры',
+                action: (
+                  <Button
+                    onClick={() => {
+                      setSearch('');
+                      resetFilters();
+                    }}
+                  >
+                    Сбросить фильтры
+                  </Button>
+                ),
               }
-            : { title: 'Пользователей нет' }
+            : { title: tab === 'blocked' ? 'Заблокированных нет' : 'Пользователей нет' }
         }
         footer={
           <TableFooter
@@ -305,6 +441,21 @@ export function UsersPage() {
         }
       />
 
+      {exportOpen && (
+        <TableExportModal<UserListItem>
+          open
+          onClose={() => setExportOpen(false)}
+          tableId="users"
+          title="Выгрузка пользователей в Excel"
+          columns={exportColumns}
+          screenKeys={exportColumns.filter((c) => !layout.hidden.has(c.key)).map((c) => c.key)}
+          previewRows={found}
+          rowCount={found.length}
+          loadRows={() => Promise.resolve(found)}
+          fileName="polzovateli"
+          sheetName="Пользователи"
+        />
+      )}
       {dialog?.kind === 'create' && <CreateUserDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'edit' && (
         <EditUserDialog
