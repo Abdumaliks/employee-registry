@@ -7,7 +7,7 @@
  * ошибки сервера (дубли, конфликт версий) — там же.
  */
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, App, Badge, Button, Card, Form, Typography, theme } from 'antd';
+import { Alert, App, Button, Form, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { FormProvider, useForm, type DefaultValues } from 'react-hook-form';
 import { useBlocker, useNavigate } from 'react-router';
@@ -36,7 +36,8 @@ import {
   OtherSection,
   PersonalSection,
 } from './sections.tsx';
-import { useActiveSection } from './use-active-section.ts';
+import { SectionNav } from './SectionNav.tsx';
+import { useSectionSpy, type SectionSpy } from './use-active-section.ts';
 import { useUniqueCheck } from './use-unique-check.ts';
 
 const SECTION_IDS = FORM_SECTIONS.map((s) => s.id);
@@ -76,19 +77,23 @@ function flattenErrors(errors: unknown, prefix = ''): FlatError[] {
   return out;
 }
 
-function goToField(path: string): void {
+/** Перейти к полю (или к его разделу) и сразу отметить раздел в навигации. */
+function goToField(spy: SectionSpy, path: string): void {
+  const sectionId = sectionOf(path)?.id;
   const el =
-    document.getElementById(fieldId(path)) ?? document.getElementById(sectionOf(path)?.id ?? '');
-  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  if (el instanceof HTMLElement) el.focus({ preventScroll: true });
+    document.getElementById(fieldId(path)) ??
+    (sectionId ? document.getElementById(sectionId) : null);
+  if (!el) return;
+  if (sectionId) spy.goTo(sectionId, el, 'center');
+  else el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.focus({ preventScroll: true });
 }
 
 export function EmployeeForm(props: EmployeeFormProps) {
   const { dict, lookup, employeeId } = props;
   const { message, modal, notification } = App.useApp();
   const navigate = useNavigate();
-  const { token } = theme.useToken();
-  const { activeId, goTo } = useActiveSection(SECTION_IDS);
+  const spy = useSectionSpy(SECTION_IDS);
 
   const schema = useMemo(
     () => createEmployeeSchema({ today: todayIn(), dictionaries: lookup, employeeId }),
@@ -156,7 +161,7 @@ export function EmployeeForm(props: EmployeeFormProps) {
     }
     setGeneralErrors(general);
     const first = issues.find((i) => i.field);
-    if (first) setTimeout(() => goToField(first.field), 0);
+    if (first) setTimeout(() => goToField(spy, first.field), 0);
   }
 
   const submit = handleSubmit(
@@ -195,7 +200,7 @@ export function EmployeeForm(props: EmployeeFormProps) {
     (errors) => {
       setGeneralErrors([]);
       const first = flattenErrors(errors)[0];
-      if (first) setTimeout(() => goToField(first.path), 0);
+      if (first) setTimeout(() => goToField(spy, first.path), 0);
     },
   );
 
@@ -243,7 +248,7 @@ export function EmployeeForm(props: EmployeeFormProps) {
                       <Button
                         type="link"
                         style={{ padding: 0, height: 'auto' }}
-                        onClick={() => goToField(e.path)}
+                        onClick={() => goToField(spy, e.path)}
                       >
                         {sectionOf(e.path)?.title ?? 'Анкета'} — {e.message}
                       </Button>
@@ -256,48 +261,7 @@ export function EmployeeForm(props: EmployeeFormProps) {
           )}
 
           <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-            <nav
-              aria-label="Разделы анкеты"
-              style={{ flex: '1 1 220px', maxWidth: 260, position: 'sticky', top: 16 }}
-            >
-              <Card size="small" styles={{ body: { padding: 8 } }}>
-                {FORM_SECTIONS.map((s) => {
-                  const count = counts.get(s.id) ?? 0;
-                  const active = s.id === activeId;
-                  return (
-                    <a
-                      key={s.id}
-                      href={`#${s.id}`}
-                      aria-current={active ? 'location' : undefined}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        goTo(s.id);
-                      }}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '8px 12px',
-                        borderRadius: 6,
-                        fontWeight: active ? 600 : undefined,
-                        // Ошибки важнее: раздел с ошибками остаётся красным и когда он текущий,
-                        // текущий раздел отмечен полосой слева и жирным шрифтом.
-                        color: count ? '#a8071a' : active ? token.colorPrimary : '#1f1f1f',
-                        background: count ? '#fff1f0' : active ? token.colorPrimaryBg : undefined,
-                        boxShadow: active
-                          ? `inset 3px 0 0 ${count ? '#a8071a' : token.colorPrimary}`
-                          : undefined,
-                        transition: 'background-color 0.2s, color 0.2s, box-shadow 0.2s',
-                      }}
-                    >
-                      {s.title}
-                      {count > 0 && <Badge count={count} aria-label={`ошибок: ${count}`} />}
-                    </a>
-                  );
-                })}
-              </Card>
-            </nav>
+            <SectionNav spy={spy} errorCounts={counts} />
 
             <div
               style={{
