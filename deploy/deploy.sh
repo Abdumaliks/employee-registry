@@ -17,12 +17,13 @@
 #
 # Повторный запуск обновляет стенд до текущего кода; данные и .env на сервере сохраняются.
 # Переменные: DOMAIN, PLATFORM (linux/amd64; для ARM-сервера linux/arm64),
-#             REMOTE_DIR (/opt/employee-registry), SKIP_BUILD=1 — не пересобирать образы.
+#             SSH_PORT (если SSH на сервере не на 22), REMOTE_DIR (/opt/employee-registry),
+#             SKIP_BUILD=1 — не пересобирать образы, SKIP_SETUP=1 — не готовить сервер заново.
 set -euo pipefail
 
 TARGET="${1:-}"
 if [[ -z "$TARGET" || "$TARGET" == -h || "$TARGET" == --help ]]; then
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
   exit 1
 fi
 
@@ -46,7 +47,9 @@ step() { printf '\n\033[1m[%s] %s\033[0m\n' "$1" "$2"; }
 # Одно SSH-соединение на весь запуск: пароль (если вход по паролю) спрашивается один раз.
 SSH_CTL="${TMPDIR:-/tmp}/er-deploy-ssh-%r@%h:%p"
 SSH=(ssh -o ControlMaster=auto -o "ControlPath=$SSH_CTL" -o ControlPersist=10m
-  -o ServerAliveInterval=30 -o StrictHostKeyChecking=accept-new)
+  -o ServerAliveInterval=30 -o StrictHostKeyChecking=accept-new -p "${SSH_PORT:-22}"
+  # Локаль этой машины (ru_RU) на сервере обычно не установлена — задаём универсальную.
+  -o "SetEnv=LC_ALL=C.UTF-8 LANG=C.UTF-8")
 # shellcheck disable=SC2329  # вызывается через trap
 cleanup() { "${SSH[@]}" -O exit "$TARGET" 2>/dev/null || true; }
 trap cleanup EXIT
@@ -64,7 +67,11 @@ else
 fi
 
 step 2/6 "Подготовка сервера $HOST"
-"${SSH[@]}" "$TARGET" 'bash -s' <deploy/server-setup.sh
+if [[ "${SKIP_SETUP:-}" == 1 ]]; then
+  echo "Пропущено (SKIP_SETUP=1)"
+else
+  "${SSH[@]}" "$TARGET" 'bash -s' <deploy/server-setup.sh
+fi
 
 step 3/6 "Загрузка образов на сервер"
 docker save employee-registry/api:vps employee-registry/web:vps | gzip -1 |
@@ -73,7 +80,7 @@ docker save employee-registry/api:vps employee-registry/web:vps | gzip -1 |
 step 4/6 "Файлы конфигурации → $REMOTE_DIR"
 TAR_OPTS=()
 # tar в macOS иначе добавляет служебные файлы ._* и расширенные атрибуты.
-if [[ "$(tar --version 2>/dev/null)" == *bsdtar* ]]; then TAR_OPTS=(--no-mac-metadata); fi
+if [[ "$(tar --version 2>/dev/null)" == *bsdtar* ]]; then TAR_OPTS=(--no-mac-metadata --no-xattrs); fi
 COPYFILE_DISABLE=1 tar -c "${TAR_OPTS[@]}" -f - \
   docker-compose.yml deploy/docker-compose.vps.yml deploy/Caddyfile infra/postgres/init |
   "${SSH[@]}" "$TARGET" "mkdir -p '$REMOTE_DIR' && tar -x --no-same-owner -f - -C '$REMOTE_DIR'"
