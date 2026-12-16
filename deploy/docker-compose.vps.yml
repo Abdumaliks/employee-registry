@@ -56,10 +56,13 @@ services:
       - no-new-privileges:true
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?задайте SITE_ADDRESS в .env (домен стенда)}
+    # Только IPv4. Сети Docker здесь без IPv6: соединение по IPv6 передавал бы docker-proxy,
+    # и Caddy видел бы у всех IPv6-клиентов адрес шлюза — лимиты входа и журнал аудита
+    # считали бы их одним пользователем. Браузеры при недоступном IPv6 переходят на IPv4.
     ports:
-      - '${HTTP_PORT:-80}:80'
-      - '${HTTPS_PORT:-443}:443'
-      - '${HTTPS_PORT:-443}:443/udp'
+      - '0.0.0.0:${HTTP_PORT:-80}:80'
+      - '0.0.0.0:${HTTPS_PORT:-443}:443'
+      - '0.0.0.0:${HTTPS_PORT:-443}:443/udp'
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       # Сертификаты и ключ учётной записи ACME: при перезапуске не выпускаются заново.

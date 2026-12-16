@@ -7,7 +7,8 @@ import { createDictionaryLookup, todayIn, validateEmployee } from '@employee-reg
 import type { DataSource } from 'typeorm';
 import { createDataSource } from '../src/database/data-source.js';
 import { seedDemoEmployees } from '../src/database/seed/seed-demo.js';
-import { seedDemoUsers } from '../src/database/seed/seed-users.js';
+import { seedDemoUsers, seedInitialAdmin, syncDemoUsers } from '../src/database/seed/seed-users.js';
+import { verifyPassword } from '../src/auth/password.js';
 import { loadDictionaries } from '../src/dictionaries/load-dictionaries.js';
 import { generateDemoEmployees } from '../src/database/seed/demo-employees.js';
 import { insertEmployee } from '../src/employees/employee.persistence.js';
@@ -120,6 +121,68 @@ describe('База данных', () => {
         { username: 'admin', must_change_password: true },
         { username: 'kadrovik', must_change_password: false },
       ]);
+    });
+
+    it('первый администратор рабочей установки — только если пользователей ещё нет', async () => {
+      const env = {
+        INITIAL_ADMIN_PASSWORD: 'Pervyi-Admin-2026',
+        INITIAL_ADMIN_USERNAME: 'Glavnyi',
+      };
+      expect(await seedInitialAdmin(owner, env)).toBeNull(); // демо-пользователи уже есть
+      // Пустая система — в транзакции, которая затем откатывается.
+      const runner = owner.createQueryRunner();
+      await runner.startTransaction();
+      try {
+        await runner.manager.query('DELETE FROM users');
+        expect(await seedInitialAdmin(runner.manager, env)).toBe('glavnyi');
+        const [row] = await runner.manager.query<
+          { role: string; must_change_password: boolean; is_active: boolean }[]
+        >(
+          `SELECT r.code AS role, u.must_change_password, u.is_active
+             FROM users u JOIN ref_roles r ON r.id = u.role_id`,
+        );
+        expect(row).toEqual({ role: 'ADMIN', must_change_password: true, is_active: true });
+        expect(await seedInitialAdmin(runner.manager, env)).toBeNull();
+      } finally {
+        await runner.rollbackTransaction();
+        await runner.release();
+      }
+      await expect(seedInitialAdmin(owner, { INITIAL_ADMIN_PASSWORD: 'korotkii' })).rejects.toThrow(
+        'INITIAL_ADMIN_PASSWORD',
+      );
+    });
+
+    it('демо-стенд: пароль, блокировка и роль демо-пользователя возвращаются к заданным', async () => {
+      const env = { DEMO_ADMIN_PASSWORD: 'Proverka-Smeny-2026' };
+      // Посетитель сменил пароль admin, учётку заблокировали, вход закрыт.
+      await owner.query(
+        `UPDATE users SET password_hash = 'scrypt$x', is_active = false, failed_login_count = 5,
+                locked_until = now() + interval '15 minutes',
+                role_id = (SELECT id FROM ref_roles WHERE code = 'VIEWER')
+          WHERE username = 'admin'`,
+      );
+      expect(await syncDemoUsers(owner, env)).toEqual(['admin']);
+      const [row] = await owner.query<
+        {
+          role: string;
+          is_active: boolean;
+          failed_login_count: number;
+          locked_until: Date | null;
+          password_hash: string;
+        }[]
+      >(
+        `SELECT r.code AS role, u.is_active, u.failed_login_count, u.locked_until, u.password_hash
+           FROM users u JOIN ref_roles r ON r.id = u.role_id WHERE u.username = 'admin'`,
+      );
+      expect(row).toMatchObject({
+        role: 'ADMIN',
+        is_active: true,
+        failed_login_count: 0,
+        locked_until: null,
+      });
+      expect(await verifyPassword('Proverka-Smeny-2026', row!.password_hash)).toBe(true);
+      // Ничего не менялось — ничего не трогаем.
+      expect(await syncDemoUsers(owner, env)).toEqual([]);
     });
 
     it('создаёт 200 анкет, каждая проходит полную проверку', async () => {
