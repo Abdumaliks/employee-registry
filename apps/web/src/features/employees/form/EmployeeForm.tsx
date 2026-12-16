@@ -7,7 +7,7 @@
  * ошибки сервера (дубли, конфликт версий) — там же.
  */
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, App, Badge, Button, Card, Form, Typography } from 'antd';
+import { Alert, App, Badge, Button, Card, Form, Typography, theme } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { FormProvider, useForm, type DefaultValues } from 'react-hook-form';
 import { useBlocker, useNavigate } from 'react-router';
@@ -36,7 +36,10 @@ import {
   OtherSection,
   PersonalSection,
 } from './sections.tsx';
+import { useActiveSection } from './use-active-section.ts';
 import { useUniqueCheck } from './use-unique-check.ts';
+
+const SECTION_IDS = FORM_SECTIONS.map((s) => s.id);
 
 export interface EmployeeFormProps {
   dict: DictionarySet;
@@ -84,6 +87,8 @@ export function EmployeeForm(props: EmployeeFormProps) {
   const { dict, lookup, employeeId } = props;
   const { message, modal, notification } = App.useApp();
   const navigate = useNavigate();
+  const { token } = theme.useToken();
+  const { activeId, goTo } = useActiveSection(SECTION_IDS);
 
   const schema = useMemo(
     () => createEmployeeSchema({ today: todayIn(), dictionaries: lookup, employeeId }),
@@ -258,24 +263,32 @@ export function EmployeeForm(props: EmployeeFormProps) {
               <Card size="small" styles={{ body: { padding: 8 } }}>
                 {FORM_SECTIONS.map((s) => {
                   const count = counts.get(s.id) ?? 0;
+                  const active = s.id === activeId;
                   return (
                     <a
                       key={s.id}
                       href={`#${s.id}`}
+                      aria-current={active ? 'location' : undefined}
                       onClick={(e) => {
                         e.preventDefault();
-                        document
-                          .getElementById(s.id)
-                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        goTo(s.id);
                       }}
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
+                        gap: 8,
                         padding: '8px 12px',
                         borderRadius: 6,
-                        color: count ? '#a8071a' : '#1f1f1f',
-                        background: count ? '#fff1f0' : undefined,
+                        fontWeight: active ? 600 : undefined,
+                        // Ошибки важнее: раздел с ошибками остаётся красным и когда он текущий,
+                        // текущий раздел отмечен полосой слева и жирным шрифтом.
+                        color: count ? '#a8071a' : active ? token.colorPrimary : '#1f1f1f',
+                        background: count ? '#fff1f0' : active ? token.colorPrimaryBg : undefined,
+                        boxShadow: active
+                          ? `inset 3px 0 0 ${count ? '#a8071a' : token.colorPrimary}`
+                          : undefined,
+                        transition: 'background-color 0.2s, color 0.2s, box-shadow 0.2s',
                       }}
                     >
                       {s.title}
