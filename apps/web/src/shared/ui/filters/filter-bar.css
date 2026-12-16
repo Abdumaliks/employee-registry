@@ -253,3 +253,10 @@
   color: var(--er-text-muted);
   font-size: 14px;
 }
+
+/* Подсказка под полем окна фильтра: значение не применено (например, слишком короткий текст). */
+.er-filter-hint {
+  margin-top: -8px;
+  color: var(--er-warning, #ad6800);
+  font-size: 12px;
+}

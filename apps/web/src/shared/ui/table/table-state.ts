@@ -99,18 +99,32 @@ export function useTableLayout(
     const parts = signature.split('|');
     return { hidden: parts.filter((p) => p.endsWith('!')).map((p) => p.slice(0, -1)), widths: {} };
   }, [signature]);
-  const [layout, setLayout] = useState<TableLayout>(() =>
-    parseTableLayout(
+  const [layout, setLayout] = useState<TableLayout>(() => {
+    const parsed = parseTableLayout(
       readStorage(layoutKey(tableId)),
       columns.map((c) => c.key),
       defaults,
-    ),
-  );
+    );
+    // Ключевую колонку (ФИО, действия) скрыть нельзя: старая или поправленная руками запись в
+    // хранилище спрятала бы её с отключённой галочкой — вернуть можно было бы только «Сбросить».
+    const locked = new Set(columns.filter((c) => c.hideable === false).map((c) => c.key));
+    return { ...parsed, hidden: parsed.hidden.filter((key) => !locked.has(key)) };
+  });
 
   const isDefault = sameLayout(layout, defaults);
+  // В хранилище — с задержкой: при перетаскивании границы ширина меняется каждый кадр, а запись в
+  // localStorage синхронная. Уход со страницы раньше срока записывает последнее значение.
+  const pendingWrite = useRef<(() => void) | null>(null);
   useEffect(() => {
-    writeStorage(layoutKey(tableId), isDefault ? null : JSON.stringify(layout));
+    const write = () => {
+      pendingWrite.current = null;
+      writeStorage(layoutKey(tableId), isDefault ? null : JSON.stringify(layout));
+    };
+    pendingWrite.current = write;
+    const timer = setTimeout(write, 300);
+    return () => clearTimeout(timer);
   }, [tableId, layout, isDefault]);
+  useEffect(() => () => pendingWrite.current?.(), []);
 
   const toggle = useCallback(
     (key: string) =>

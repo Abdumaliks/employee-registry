@@ -106,7 +106,8 @@ export function EmployeesListPage() {
   const [exportOpen, setExportOpen] = useState(false);
   const [view, setView] = useState<ViewMode>(readView);
 
-  const filters = useMemo(() => readFilters(params), [params]);
+  const allowSensitive = can('employees:read-sensitive');
+  const filters = useMemo(() => readFilters(params, allowSensitive), [params, allowSensitive]);
   const tab = params.get(TAB_FILTER) ?? '';
   const q = params.get('q') ?? '';
   const sortParam = params.get('sort');
@@ -347,10 +348,11 @@ export function EmployeesListPage() {
         action: <Button onClick={resetEverything}>Сбросить фильтры</Button>,
       }
     : {
-        title: tab === 'true' ? 'Уволенных нет' : 'Анкет пока нет',
-        hint: tab === 'true' ? undefined : 'Здесь появятся анкеты сотрудников',
+        title:
+          tab === 'true' ? 'Уволенных нет' : tab === 'false' ? 'Работающих нет' : 'Анкет пока нет',
+        hint: tab === '' ? 'Здесь появятся анкеты сотрудников' : undefined,
         action:
-          can('employees:write') && tab !== 'true' ? (
+          can('employees:write') && tab === '' ? (
             <Link to="/employees/new">
               <Button type="primary">+ Новая анкета</Button>
             </Link>
@@ -401,6 +403,9 @@ export function EmployeesListPage() {
           <SearchField
             value={quick}
             onChange={setQuick}
+            onEnter={(v) => {
+              if (!isQuickSearchTooShort(v)) update({ q: v.trim() || null });
+            }}
             placeholder="ФИО, табельный номер, ПИНФЛ или телефон"
             label="Быстрый поиск"
           />
@@ -502,6 +507,7 @@ export function EmployeesListPage() {
           screenKeys={exportColumns.filter((c) => !layout.hidden.has(c.key)).map((c) => c.key)}
           previewRows={items}
           rowCount={total?.value ?? null}
+          rowCountExact={total?.exact ?? true}
           limit={EXPORT_LIMIT}
           loadRows={loadAllRows}
           fileName="ankety"

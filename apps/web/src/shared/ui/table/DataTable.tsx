@@ -225,9 +225,10 @@ type HeaderCellProps = HTMLAttributes<HTMLTableCellElement> & {
  * (как в Excel). Щелчок по ручке не сортирует колонку.
  */
 function ResizableHeaderCell({ colKey, onResizeWidth, children, ...rest }: HeaderCellProps) {
+  const { onClick, ...thProps } = rest;
   if (!onResizeWidth)
     return (
-      <th {...rest} data-col-key={colKey}>
+      <th {...thProps} onClick={onClick} data-col-key={colKey}>
         {children}
       </th>
     );
@@ -241,8 +242,24 @@ function ResizableHeaderCell({ colKey, onResizeWidth, children, ...rest }: Heade
     const startX = event.clientX;
     const startWidth = th.getBoundingClientRect().width;
     handle.setPointerCapture(event.pointerId);
-    const move = (e: PointerEvent) => onResizeWidth(startWidth + e.clientX - startX);
+    // Не чаще раза в кадр: каждое движение мыши перерисовывало страницу (у анкеты — с 60+ фильтрами).
+    let frame = 0;
+    let latest = startWidth;
+    const move = (e: PointerEvent) => {
+      latest = startWidth + e.clientX - startX;
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          onResizeWidth(latest);
+        });
+    };
     const stop = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      onResizeWidth(latest);
+      // Щелчок, которым кончилось перетаскивание, не должен сортировать колонку: в браузерах, что шлют
+      // его не захватившей указатель ручке, а ячейке шапки, AntD иначе переключил бы порядок.
+      th.dataset.resizedAt = String(Date.now());
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', stop);
       handle.removeEventListener('pointercancel', stop);
@@ -253,7 +270,15 @@ function ResizableHeaderCell({ colKey, onResizeWidth, children, ...rest }: Heade
   };
 
   return (
-    <th {...rest} data-col-key={colKey} data-fit="true">
+    <th
+      {...thProps}
+      data-col-key={colKey}
+      data-fit="true"
+      onClick={(e) => {
+        if (Date.now() - Number(e.currentTarget.dataset.resizedAt ?? 0) < 400) return;
+        onClick?.(e);
+      }}
+    >
       {children}
       <span
         className="er-col-resize"

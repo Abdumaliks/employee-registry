@@ -30,6 +30,8 @@ interface Props<Row> {
   previewRows: readonly Row[];
   /** Сколько строк уйдёт в файл; `null` — ещё неизвестно. */
   rowCount: number | null;
+  /** `false` — сервер дал оценку сверху ограниченного подсчёта, а не точное число: «более N». */
+  rowCountExact?: boolean;
   /** Больше лимита — в файл уйдут только первые `limit` строк. */
   limit?: number;
   /** Все строки для файла (может догружать страницы с сервера). */
@@ -54,6 +56,7 @@ export function TableExportModal<Row>({
   screenKeys,
   previewRows,
   rowCount,
+  rowCountExact = true,
   limit,
   loadRows,
   fileName,
@@ -169,7 +172,7 @@ export function TableExportModal<Row>({
             <Alert
               type="warning"
               showIcon
-              title={`Найдено ${rowCount.toLocaleString('ru-RU')} строк — в файл уйдут первые ${limit.toLocaleString('ru-RU')}. Сузьте поиск фильтрами.`}
+              title={`Найдено ${rowCountExact ? '' : 'более '}${rowCount.toLocaleString('ru-RU')} строк — в файл уйдут первые ${limit.toLocaleString('ru-RU')}. Сузьте поиск фильтрами.`}
               style={{ marginBottom: 12 }}
             />
           )}

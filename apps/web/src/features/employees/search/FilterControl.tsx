@@ -19,7 +19,8 @@ const TEXT_DELAY_MS = 400;
 
 /**
  * Поле с задержкой: в адрес (и в запрос) уходит, когда человек перестал печатать, по Enter или при
- * закрытии окна. Текст короче 2 символов для «содержит» сервер отклонит — его не отправляем.
+ * закрытии окна. Текст короче 2 символов для «содержит» сервер отклонит — его не отправляем и прямо
+ * под полем говорим, что фильтр не применён (иначе пилюля и список молча оставались со старым значением).
  */
 function DelayedInput({
   value,
@@ -61,21 +62,32 @@ function DelayedInput({
   });
   useEffect(() => () => flushRef.current(), []);
 
+  const trimmedDraft = draft.trim();
+  const tooShort = trimmedDraft.length > 0 && trimmedDraft.length < minLength;
+
   return (
-    <Input
-      {...inputProps}
-      value={draft}
-      allowClear
-      onChange={(e) => {
-        const next = sanitize ? sanitize(e.target.value) : e.target.value;
-        setDraft(next);
-        pending.current = next;
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => flushRef.current(), TEXT_DELAY_MS);
-      }}
-      onPressEnter={flush}
-      onBlur={flush}
-    />
+    <>
+      <Input
+        {...inputProps}
+        value={draft}
+        status={tooShort ? 'warning' : undefined}
+        allowClear
+        onChange={(e) => {
+          const next = sanitize ? sanitize(e.target.value) : e.target.value;
+          setDraft(next);
+          pending.current = next;
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => flushRef.current(), TEXT_DELAY_MS);
+        }}
+        onPressEnter={flush}
+        onBlur={flush}
+      />
+      {tooShort && (
+        <span className="er-filter-hint" role="status">
+          Не меньше {minLength} символов — фильтр не применён
+        </span>
+      )}
+    </>
   );
 }
 

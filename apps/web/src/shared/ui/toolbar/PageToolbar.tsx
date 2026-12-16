@@ -48,15 +48,18 @@ export function PageToolbar({
   );
 }
 
-/** Поиск сайта: лупа внутри слева, без кнопки — срабатывает по мере ввода. */
+/** Поиск сайта: лупа внутри слева, без кнопки — срабатывает по мере ввода, по Enter — сразу. */
 export function SearchField({
   value,
   onChange,
+  onEnter,
   placeholder,
   label,
 }: {
   value: string;
   onChange: (value: string) => void;
+  /** Enter — искать, не дожидаясь задержки ввода. */
+  onEnter?: (value: string) => void;
   placeholder: string;
   label: string;
 }) {
@@ -65,6 +68,7 @@ export function SearchField({
       type="search"
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onPressEnter={onEnter ? () => onEnter(value) : undefined}
       placeholder={placeholder}
       aria-label={label}
       allowClear

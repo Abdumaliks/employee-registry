@@ -42,7 +42,9 @@ export function useEmployeeFilterFields({
       group: FILTER_SECTIONS[f.section],
       active,
       valueLabel: active ? describeFilter(f, values, lookup) : undefined,
-      panel: f.kind === 'numberRange' || f.kind === 'dateRange',
+      // Группа, а не <label>: щелчок по названию или пустому месту label отдаёт ПЕРВОМУ полю внутри —
+      // у «да/нет» это радиокнопка «Не важно», и фильтр молча сбрасывался.
+      panel: f.kind === 'numberRange' || f.kind === 'dateRange' || f.kind === 'boolean',
       wide: f.kind === 'ref' || f.kind === 'dateRange',
       onClear: () => onChange(Object.fromEntries(paramNames(f).map((p) => [p, null]))),
       control: <FilterControl filter={f} values={values} dict={dict} onChange={onChange} />,
