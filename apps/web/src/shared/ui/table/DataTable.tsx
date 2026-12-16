@@ -1,4 +1,4 @@
-import { Button, Select, Table, type TableColumnType, type TableProps } from 'antd';
+import { Button, Select, Table, Tooltip, type TableColumnType, type TableProps } from 'antd';
 import { ChevronLeft, ChevronRight, CircleAlert, SearchX } from 'lucide-react';
 import {
   useCallback,
@@ -222,7 +222,9 @@ type HeaderCellProps = HTMLAttributes<HTMLTableCellElement> & {
  * (как в Excel). Щелчок по ручке не сортирует колонку.
  */
 function ResizableHeaderCell({ colKey, onResizeWidth, children, ...rest }: HeaderCellProps) {
-  const { onClick, ...thProps } = rest;
+  // `title` AntD ставит на шапку каждой колонки с `ellipsis`, даже если подпись видна целиком; обрезанную
+  // подпись и так покажет общая подсказка (OverflowTooltip).
+  const { onClick, title: _nativeTitle, ...thProps } = rest;
   if (!onResizeWidth)
     return (
       <th {...thProps} onClick={onClick} data-col-key={colKey}>
@@ -354,6 +356,38 @@ export interface TableFooterProps {
 
 const formatCount = (n: number) => n.toLocaleString('ru-RU');
 
+/** Стрелка «назад / вперёд» подвала: значок, подпись — в подсказке и в имени для скринридера. */
+function PagerArrow({
+  dir,
+  disabled,
+  onClick,
+}: {
+  dir: 'prev' | 'next';
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const label = dir === 'prev' ? 'Предыдущая страница' : 'Следующая страница';
+  // У недоступной стрелки подсказки нет: листать некуда. Tooltip остаётся (без текста), чтобы кнопка
+  // не перемонтировалась на последней странице и не теряла фокус.
+  return (
+    <Tooltip title={disabled ? undefined : label}>
+      <button
+        type="button"
+        className="er-pg"
+        disabled={disabled}
+        aria-label={label}
+        onClick={onClick}
+      >
+        {dir === 'prev' ? (
+          <ChevronLeft size={16} aria-hidden />
+        ) : (
+          <ChevronRight size={16} aria-hidden />
+        )}
+      </button>
+    </Tooltip>
+  );
+}
+
 /** Подвал таблицы: «Показано 1–20 из N», страницы (32×32, текущая залита), размер страницы. */
 export function TableFooter({
   page,
@@ -384,15 +418,11 @@ export function TableFooter({
       {navigation.kind === 'pages'
         ? totalPages > 1 && (
             <nav className="er-table-pager" aria-label="Страницы">
-              <button
-                type="button"
-                className="er-pg"
+              <PagerArrow
+                dir="prev"
                 disabled={page <= 1}
-                aria-label="Предыдущая страница"
                 onClick={() => navigation.onPage(page - 1)}
-              >
-                <ChevronLeft size={16} aria-hidden />
-              </button>
+              />
               {pagerItems(page, totalPages).map((item) =>
                 item.kind === 'gap' ? (
                   <span key={item.key} className="er-pg-gap" aria-hidden>
@@ -410,41 +440,21 @@ export function TableFooter({
                   </button>
                 ),
               )}
-              <button
-                type="button"
-                className="er-pg"
+              <PagerArrow
+                dir="next"
                 disabled={page >= totalPages}
-                aria-label="Следующая страница"
                 onClick={() => navigation.onPage(page + 1)}
-              >
-                <ChevronRight size={16} aria-hidden />
-              </button>
+              />
             </nav>
           )
         : (navigation.hasPrev || navigation.hasNext) && (
             <nav className="er-table-pager" aria-label="Страницы">
-              <button
-                type="button"
-                className="er-pg"
-                disabled={!navigation.hasPrev}
-                aria-label="Предыдущая страница"
-                onClick={navigation.onPrev}
-              >
-                <ChevronLeft size={16} aria-hidden />
-              </button>
+              <PagerArrow dir="prev" disabled={!navigation.hasPrev} onClick={navigation.onPrev} />
               <span className="er-pg" aria-current="page">
                 {page}
               </span>
               {totalExact && <span className="er-pg-of">из {formatCount(totalPages)}</span>}
-              <button
-                type="button"
-                className="er-pg"
-                disabled={!navigation.hasNext}
-                aria-label="Следующая страница"
-                onClick={navigation.onNext}
-              >
-                <ChevronRight size={16} aria-hidden />
-              </button>
+              <PagerArrow dir="next" disabled={!navigation.hasNext} onClick={navigation.onNext} />
             </nav>
           )}
 

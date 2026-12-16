@@ -76,7 +76,7 @@ export function EmployeeCards({
                   {initials(r.lastName, r.firstName)}
                 </span>
                 <div className="er-card-title">
-                  <Link to={`/employees/${r.id}`} onClick={() => onOpen(r.id)} title={name}>
+                  <Link to={`/employees/${r.id}`} onClick={() => onOpen(r.id)}>
                     {name}
                   </Link>
                   <span>Таб. № {r.personnelNumber}</span>
@@ -90,9 +90,9 @@ export function EmployeeCards({
               </div>
               <dl className="er-card-facts">
                 <dt>Должность</dt>
-                <dd title={r.positionName}>{r.positionName || '—'}</dd>
+                <dd>{r.positionName || '—'}</dd>
                 <dt>Подразделение</dt>
-                <dd title={r.departmentName}>{r.departmentName || '—'}</dd>
+                <dd>{r.departmentName || '—'}</dd>
                 <dt>Телефон</dt>
                 <dd>{r.mobilePhone ? formatUzPhone(r.mobilePhone) : '—'}</dd>
                 <dt>Принят</dt>

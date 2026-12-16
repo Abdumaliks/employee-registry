@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Checkbox, Input } from 'antd';
+import { Checkbox, Input, Tooltip } from 'antd';
 import { foundValues, leafValues, type FilterOption } from './funnel-logic.ts';
 
 const LIST_LIMIT = 2000;
@@ -153,19 +153,20 @@ export function ValueList({
 
   return (
     <div className="xf-values">
-      <Input
-        size="small"
-        allowClear
-        autoFocus
-        prefix={<SearchIcon />}
-        placeholder="Поиск"
-        title="«*» — любые символы, «?» — один символ"
-        aria-label="Поиск по значениям"
-        value={draft.query}
-        onChange={(e) => onQuery(e.target.value)}
-        onPressEnter={onEnter}
-        style={{ height: 32, flexShrink: 0 }}
-      />
+      <Tooltip title="«*» — любые символы, «?» — один символ" placement="top" mouseEnterDelay={0.6}>
+        <Input
+          size="small"
+          allowClear
+          autoFocus
+          prefix={<SearchIcon />}
+          placeholder="Поиск"
+          aria-label="Поиск по значениям"
+          value={draft.query}
+          onChange={(e) => onQuery(e.target.value)}
+          onPressEnter={onEnter}
+          style={{ height: 32, flexShrink: 0 }}
+        />
+      </Tooltip>
       <label className="xf-row xf-row-head">
         <Checkbox
           checked={allOn}

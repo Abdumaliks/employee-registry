@@ -1,4 +1,4 @@
-import { Button, Input, Popover } from 'antd';
+import { Button, Input, Popover, Tooltip } from 'antd';
 import { ChevronDown, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -139,19 +139,20 @@ export function FilterBar({ fields, onReset, collapse = false, resultCount }: Fi
   const renderPill = (field: FilterField) => {
     const removable = Boolean(field.onClear) || !field.active;
     const removeButton = removable ? (
-      <button
-        type="button"
-        className="er-pill-remove"
-        aria-label={`Убрать фильтр «${field.label}»`}
-        title="Убрать фильтр"
-        onClick={(event) => {
-          // Пилюля сама открывает окно; крестик — нет.
-          event.stopPropagation();
-          removeFromRow(field);
-        }}
-      >
-        <X size={14} aria-hidden />
-      </button>
+      <Tooltip title="Убрать фильтр">
+        <button
+          type="button"
+          className="er-pill-remove"
+          aria-label={`Убрать фильтр «${field.label}»`}
+          onClick={(event) => {
+            // Пилюля сама открывает окно; крестик — нет.
+            event.stopPropagation();
+            removeFromRow(field);
+          }}
+        >
+          <X size={14} aria-hidden />
+        </button>
+      </Tooltip>
     ) : null;
 
     if (field.flag) {
@@ -161,7 +162,6 @@ export function FilterBar({ fields, onReset, collapse = false, resultCount }: Fi
           className="er-pill"
           data-active={field.active}
           data-filter-pill={field.key}
-          title={field.label}
         >
           <span className="er-pill-text">{field.label}</span>
           {removeButton}
@@ -235,7 +235,6 @@ export function FilterBar({ fields, onReset, collapse = false, resultCount }: Fi
             className="er-pill-button"
             aria-haspopup="dialog"
             aria-expanded={open}
-            title={chipLabel}
           >
             <span className="er-pill-text">{chipLabel}</span>
             <ChevronDown size={14} className="er-pill-chevron" aria-hidden />

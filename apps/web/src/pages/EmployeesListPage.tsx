@@ -227,7 +227,7 @@ export function EmployeesListPage() {
         <PersonCell
           avatar={[r.lastName, r.firstName]}
           name={
-            <Link to={`/employees/${r.id}`} onClick={() => open(r.id)} title={fullName(r)}>
+            <Link to={`/employees/${r.id}`} onClick={() => open(r.id)}>
               {fullName(r)}
             </Link>
           }

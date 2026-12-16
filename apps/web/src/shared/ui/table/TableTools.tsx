@@ -83,12 +83,12 @@ export function ViewModeSwitch({
       options={[
         {
           value: 'cards',
-          title: 'Карточки',
+          tooltip: 'Карточки',
           icon: <LayoutGrid size={16} role="img" aria-label="Карточки" />,
         },
         {
           value: 'table',
-          title: 'Таблица',
+          tooltip: 'Таблица',
           icon: <Table size={16} role="img" aria-label="Таблица" />,
         },
       ]}
@@ -188,23 +188,27 @@ function ColumnsButton({ layout, onFit }: { layout: TableLayoutState; onFit: () 
       content={menu}
       styles={{ container: { padding: 8, borderRadius: 12 } }}
     >
-      {/* Щелчок у Popover, поэтому без Tooltip: подпись — в title и в имени кнопки. */}
-      <span className="er-tool-wrap">
-        <Button
-          className="er-tool-button"
-          data-active={open}
-          aria-label={hiddenCount > 0 ? `Колонки, скрыто ${hiddenCount}` : 'Колонки'}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          title={hiddenCount > 0 ? `Колонки · скрыто ${hiddenCount}` : 'Колонки'}
-          icon={<Layers size={16} aria-hidden />}
-        />
-        {hiddenCount > 0 && (
-          <span className="er-tool-badge" aria-hidden>
-            {hiddenCount}
-          </span>
-        )}
-      </span>
+      {/* Щелчок открывает Popover, наведение — подсказку; пока меню открыто, подсказка его не заслоняет. */}
+      <Tooltip
+        title={hiddenCount > 0 ? `Колонки · скрыто ${hiddenCount}` : 'Колонки'}
+        open={open ? false : undefined}
+      >
+        <span className="er-tool-wrap">
+          <Button
+            className="er-tool-button"
+            data-active={open}
+            aria-label={hiddenCount > 0 ? `Колонки, скрыто ${hiddenCount}` : 'Колонки'}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            icon={<Layers size={16} aria-hidden />}
+          />
+          {hiddenCount > 0 && (
+            <span className="er-tool-badge" aria-hidden>
+              {hiddenCount}
+            </span>
+          )}
+        </span>
+      </Tooltip>
     </Popover>
   );
 }
@@ -221,12 +225,12 @@ function DensitySwitch() {
       options={[
         {
           value: 'normal',
-          title: 'Обычная плотность',
+          tooltip: 'Обычная плотность',
           icon: <Rows3 size={16} role="img" aria-label="Обычная плотность" />,
         },
         {
           value: 'dense',
-          title: 'Компактная плотность',
+          tooltip: 'Компактная плотность',
           icon: <Rows4 size={16} role="img" aria-label="Компактная плотность" />,
         },
       ]}
