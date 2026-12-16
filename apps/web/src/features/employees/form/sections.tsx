@@ -59,6 +59,7 @@ export function Section({
       id={id}
       title={<h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>}
       extra={extra}
+      className="er-form-section"
       style={{ scrollMarginTop: 80 }}
     >
       {children}

@@ -1,6 +1,8 @@
 /** Навигация по разделам анкеты: текущий раздел и счётчики ошибок. */
 import { Badge, Card, theme } from 'antd';
+import { useEffect, useRef } from 'react';
 import { FORM_SECTIONS } from './form-sections.ts';
+import { stripScrollDelta } from './section-strip.ts';
 import { useActiveSectionId, type SectionSpy } from './use-active-section.ts';
 import './section-nav.css';
 
@@ -13,9 +15,24 @@ export function SectionNav({
 }) {
   const { token } = theme.useToken();
   const activeId = useActiveSectionId(spy);
+  const navRef = useRef<HTMLElement>(null);
+
+  // На узком экране разделы — горизонтальная лента (section-nav.css): текущий раздел
+  // докручивается к её середине, иначе он уходит за край. Прокручивается только лента,
+  // не страница; на широком экране лента не шире окна — сдвигать нечего.
+  useEffect(() => {
+    if (!activeId) return;
+    const item = navRef.current?.querySelector<HTMLElement>(`a[href="#${activeId}"]`);
+    const strip = item?.parentElement;
+    if (!item || !strip || strip.scrollWidth <= strip.clientWidth + 1) return;
+    const delta = stripScrollDelta(strip.getBoundingClientRect(), item.getBoundingClientRect());
+    if (Math.abs(delta) < 1) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    strip.scrollBy({ left: delta, behavior: reduce ? 'auto' : 'smooth' });
+  }, [activeId]);
 
   return (
-    <nav aria-label="Разделы анкеты" className="er-section-nav">
+    <nav aria-label="Разделы анкеты" className="er-section-nav" ref={navRef}>
       <Card size="small" styles={{ body: { padding: 8 } }}>
         {FORM_SECTIONS.map((s) => {
           const count = errorCounts.get(s.id) ?? 0;

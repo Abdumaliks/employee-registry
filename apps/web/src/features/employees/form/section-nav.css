@@ -55,3 +55,9 @@
     scroll-margin-top: 140px;
   }
 }
+
+/* Заголовки разделов формы не обрезаются многоточием: на телефоне они переносятся. */
+.er-form-section .ant-card-head-title {
+  white-space: normal;
+  overflow: visible;
+}
