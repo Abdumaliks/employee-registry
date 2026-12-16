@@ -17,6 +17,7 @@ export type AuditAction =
   | 'EMPLOYEE_UPDATE'
   | 'EMPLOYEE_VIEW'
   | 'EMPLOYEE_SEARCH'
+  | 'EMPLOYEE_EXPORT'
   | 'EMPLOYEE_CHECK_UNIQUE'
   | 'USER_CREATE'
   | 'USER_UPDATE';

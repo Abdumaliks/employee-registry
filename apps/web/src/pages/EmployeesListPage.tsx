@@ -9,9 +9,10 @@ import {
   formatUzPhone,
   isQuickSearchTooShort,
   QUICK_SEARCH_TOO_SHORT,
+  EMPLOYEE_EXPORT_LIMIT,
   SEARCH_DEFAULT_LIMIT,
-  SEARCH_MAX_LIMIT,
   SORT_KEYS,
+  type EmployeeExportResult,
   type EmployeeListItem,
   type EmployeeSearchResult,
   type EmployeeSortKey,
@@ -46,11 +47,6 @@ import {
 } from '../shared/ui/table/TableTools.tsx';
 
 const PAGE_SIZES = [20, 50, 100];
-/**
- * Строк в одной выгрузке. Сервер отдаёт по 100 за запрос и ограничивает частоту запросов с адреса
- * (300 в минуту): 5 000 строк — 50 запросов подряд, с запасом под обычную работу.
- */
-const EXPORT_LIMIT = 5000;
 /** Столбцы таблицы, по которым можно сортировать, -> ключ сортировки API. */
 const SORTABLE: Record<string, EmployeeSortKey | undefined> = {
   fullName: 'lastName',
@@ -306,19 +302,12 @@ export function EmployeesListPage() {
   const exportColumns: ExportColumn<EmployeeListItem>[] = baseColumns.flatMap((c) =>
     c.exportValue ? [{ key: c.key, title: c.title, value: c.exportValue }] : [],
   );
-  /** Все найденные анкеты для файла: страницы по 100, пока не кончатся или не дойдём до лимита. */
-  const loadAllRows = async (): Promise<EmployeeListItem[]> => {
-    const rows: EmployeeListItem[] = [];
-    let next: string | undefined;
-    do {
-      const chunk = await api.get<EmployeeSearchResult>('/employees', {
-        query: { ...searchQuery, limit: SEARCH_MAX_LIMIT, cursor: next },
-      });
-      rows.push(...chunk.items);
-      next = chunk.nextCursor ?? undefined;
-    } while (next && rows.length < EXPORT_LIMIT);
-    return rows.slice(0, EXPORT_LIMIT);
-  };
+  /**
+   * Все найденные анкеты для файла — одним запросом к серверу (`/employees/export`): те же фильтры и
+   * порядок, одна запись в журнале аудита, не больше EMPLOYEE_EXPORT_LIMIT строк.
+   */
+  const loadAllRows = async (): Promise<EmployeeListItem[]> =>
+    (await api.get<EmployeeExportResult>('/employees/export', { query: searchQuery })).items;
 
   const resetEverything = () => {
     setQuick('');
@@ -508,7 +497,7 @@ export function EmployeesListPage() {
           previewRows={items}
           rowCount={total?.value ?? null}
           rowCountExact={total?.exact ?? true}
-          limit={EXPORT_LIMIT}
+          limit={EMPLOYEE_EXPORT_LIMIT}
           loadRows={loadAllRows}
           fileName="ankety"
           sheetName="Анкеты сотрудников"

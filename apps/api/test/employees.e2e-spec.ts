@@ -691,6 +691,98 @@ describe('Быстрый поиск, сортировка, страницы', ()
   });
 });
 
+describe('Выгрузка найденного (Excel)', () => {
+  it('всё найденное одним запросом: тот же порядок, что у поиска, без страниц', async () => {
+    const res = await request(http)
+      .get('/api/v1/employees/export')
+      .query({ sort: 'lastName' })
+      .set(hr)
+      .expect(200);
+    const ordered = await stack.owner.query<{ id: string }[]>(
+      `SELECT id FROM employees ORDER BY last_name, first_name, id`,
+    );
+    expect(res.body.items.map((i: { id: string }) => i.id)).toEqual(ordered.map((r) => r.id));
+    expect(res.body.total).toEqual({ value: ordered.length, exact: true });
+    expect(res.body.truncated).toBe(false);
+    // Только поля списка — без служебных колонок курсора.
+    expect(Object.keys(res.body.items[0]).toSorted()).toEqual(
+      [
+        'birthDate',
+        'departmentName',
+        'firstName',
+        'hireDate',
+        'id',
+        'isDismissed',
+        'lastName',
+        'middleName',
+        'mobilePhone',
+        'personnelNumber',
+        'positionName',
+        'statusName',
+      ].toSorted(),
+    );
+  });
+
+  it('фильтры и быстрый поиск — те же, что у поиска', async () => {
+    const query = { lastName: 'тестова', q: 'нодира' };
+    const [found, exported] = await Promise.all([
+      request(http)
+        .get('/api/v1/employees')
+        .query({ ...query, limit: '100' })
+        .set(hr)
+        .expect(200),
+      request(http).get('/api/v1/employees/export').query(query).set(hr).expect(200),
+    ]);
+    expect(exported.body.items.map((i: { id: string }) => i.id)).toEqual(
+      found.body.items.map((i: { id: string }) => i.id),
+    );
+    expect(exported.body.items.map((i: { id: string }) => i.id)).toContain(full.id);
+  });
+
+  it('одна запись EMPLOYEE_EXPORT в журнале: имена параметров и число строк, без значений', async () => {
+    const before = await stack.owner.query<{ n: number }[]>(
+      `SELECT count(*)::int AS n FROM audit_log WHERE action IN ('EMPLOYEE_EXPORT', 'EMPLOYEE_SEARCH')`,
+    );
+    const res = await request(http)
+      .get('/api/v1/employees/export')
+      .query({ lastName: 'тестова' })
+      .set(hr)
+      .expect(200);
+    const rows = await stack.owner.query<{ action: string; changes: Record<string, unknown> }[]>(
+      `SELECT action, changes FROM audit_log
+        WHERE action IN ('EMPLOYEE_EXPORT', 'EMPLOYEE_SEARCH')
+        ORDER BY occurred_at DESC, id DESC LIMIT 1`,
+    );
+    const after = await stack.owner.query<{ n: number }[]>(
+      `SELECT count(*)::int AS n FROM audit_log WHERE action IN ('EMPLOYEE_EXPORT', 'EMPLOYEE_SEARCH')`,
+    );
+    expect(after[0]!.n - before[0]!.n).toBe(1);
+    expect(rows[0]).toEqual({
+      action: 'EMPLOYEE_EXPORT',
+      changes: { params: ['lastName'], rows: res.body.items.length },
+    });
+  });
+
+  it('права — как у поиска: наблюдателю защищённые фильтры недоступны', async () => {
+    await request(http)
+      .get('/api/v1/employees/export')
+      .query({ salaryMin: '1' })
+      .set(viewer)
+      .expect(403);
+    await request(http)
+      .get('/api/v1/employees/export')
+      .query({ sort: 'salary' })
+      .set(viewer)
+      .expect(403);
+    await request(http).get('/api/v1/employees/export').set(viewer).expect(200);
+  });
+
+  it('страницы у выгрузки нет: limit и cursor отклоняются', async () => {
+    await request(http).get('/api/v1/employees/export').query({ limit: '10' }).set(hr).expect(400);
+    await request(http).get('/api/v1/employees/export').query({ cursor: 'x' }).set(hr).expect(400);
+  });
+});
+
 describe('Безопасность поиска', () => {
   it('SQL в параметрах — просто текст', async () => {
     const res = await request(http)

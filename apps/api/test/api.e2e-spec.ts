@@ -399,6 +399,7 @@ describe('Права', () => {
     'GET /api/v1/dictionaries': 'dictionaries:read',
     'GET /api/v1/dictionaries/:name': 'dictionaries:read',
     'GET /api/v1/employees': 'employees:read',
+    'GET /api/v1/employees/export': 'employees:read',
     'POST /api/v1/employees': 'employees:write',
     'POST /api/v1/employees/check-unique': 'employees:write',
     'GET /api/v1/employees/:id': 'employees:read',
