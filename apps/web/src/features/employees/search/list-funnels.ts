@@ -1,7 +1,8 @@
 /**
  * Воронки колонок списка анкет. Список листает сервер (до миллиона строк), поэтому воронка
  * пишет те же параметры поиска, что и расширенный поиск, а не фильтрует загруженную страницу:
- *  - текст — условие «как в Excel» (<имя> и <имя>Op);
+ *  - текст — условие «как в Excel» (<имя> и <имя>Op); у ФИО ещё поле «Поиск» («содержит»)
+ *    на месте списка значений: список всех ФИО — это все анкеты, в браузер их не загрузить;
  *  - даты — диапазон <имя>From / <имя>To (условия и периоды переводятся в диапазон);
  *  - справочники — список значений с галочками (идентификаторы через запятую); текстовое
  *    условие по названию переводится в список подходящих значений.
@@ -65,6 +66,25 @@ function textFunnel(ctx: Context, param: string, fallback: TextOp): Omit<FunnelC
           [`${param}Op`]: c.first.op === fallback ? null : c.first.op,
         }),
     },
+  };
+}
+
+/**
+ * Поле «Поиск» воронки: условие «содержит» на тот же параметр. Показывает значение, только когда
+ * стоит именно «содержит»; новый поиск заменяет любое прежнее условие по колонке.
+ */
+function searchFunnel(ctx: Context, param: string, fallback: TextOp): FunnelConfig['search'] {
+  const value = ctx.filters[param];
+  const op = TEXT_OPS.find((o) => o === ctx.filters[`${param}Op`]) ?? fallback;
+  return {
+    value: value && op === 'contains' ? value : '',
+    // Тот же минимум, что сервер требует для текстового параметра (иначе 400).
+    minLength: 2,
+    onApply: (v) =>
+      ctx.update({
+        [param]: v || null,
+        [`${param}Op`]: v && fallback !== 'contains' ? 'contains' : null,
+      }),
   };
 }
 
@@ -142,6 +162,7 @@ export function employeeListFunnels(ctx: Context): Record<string, FunnelConfig |
       kind: 'text',
       sort: sortFor(ctx, 'lastName'),
       ...textFunnel(ctx, 'fullName', 'contains'),
+      search: searchFunnel(ctx, 'fullName', 'contains'),
     },
     birthDate: { kind: 'date', sort: sortFor(ctx, 'birthDate'), ...dateFunnel(ctx, 'birthDate') },
     positionName: dict

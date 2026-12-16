@@ -191,7 +191,7 @@ test.describe('Кадровик', () => {
     ).toBeVisible();
   });
 
-  test('воронки колонок: статус — список значений, ФИО — условие «начинается с», дата — период', async () => {
+  test('воронки колонок: статус — список значений, ФИО — условие «начинается с» и поиск, дата — период', async () => {
     await page.goto('/employees');
     const header = (name: RegExp) => page.getByRole('columnheader', { name });
     // Окно воронки закрывается с анимацией: следующее открываем, когда прежнее исчезло.
@@ -220,6 +220,15 @@ test.describe('Кадровик', () => {
       expect(name.toLowerCase().startsWith('абд')).toBe(true);
     }
 
+    // ФИО: поле «Поиск» в воронке — «содержит», заменяет прежнее условие.
+    await header(/ФИО/).getByTestId('col-filter').click();
+    await page.getByTestId('funnel-search').fill('абд');
+    await page.getByTestId('funnel-search').press('Enter');
+    await expect(page).toHaveURL(/fullName=/);
+    await expect(page).not.toHaveURL(/fullNameOp=/);
+    await closed();
+    await expect(page.getByText('ФИО: абд', { exact: true })).toBeVisible();
+
     // Дата рождения: Фильтры по дате › Между… → диапазон в адресе.
     await header(/Дата рождения/)
       .getByTestId('col-filter')
@@ -236,7 +245,7 @@ test.describe('Кадровик', () => {
       .click();
     await page.getByTestId('funnel-clear').click();
     await expect(page).not.toHaveURL(/statusId=/);
-    await expect(page).toHaveURL(/fullNameOp=begins/);
+    await expect(page).toHaveURL(/fullName=/);
   });
 
   test('уход с несохранённой анкеты требует подтверждения', async () => {

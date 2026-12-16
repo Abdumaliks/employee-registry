@@ -14,7 +14,7 @@ export interface ValueListDraft {
   beforeSearch?: Set<string>;
 }
 
-const SearchIcon = () => (
+export const SearchIcon = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden style={{ color: '#94a3b8' }}>
     <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
     <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
