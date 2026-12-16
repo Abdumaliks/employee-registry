@@ -1,0 +1,262 @@
+/* Панель фильтров (FilterBar) — вид как в sarbon-frontend: пунктирная «+ Фильтр», пилюли 36px, окно 340px. */
+
+.er-filter-bar,
+.er-filter-inline,
+.er-filter-pills {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.er-filter-inline-item {
+  min-width: 0;
+}
+
+.er-filter-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.er-filter-count {
+  display: inline-flex;
+  min-width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background-color: var(--er-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ── пилюля фильтра ── */
+.er-pill {
+  display: inline-flex;
+  max-width: 17.5rem;
+  min-width: 0;
+  height: 36px;
+  align-items: center;
+  padding-left: 14px;
+  border: 1px solid var(--er-pill-border);
+  border-radius: 999px;
+  background-color: var(--er-surface);
+  color: var(--er-text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.er-pill:not(:has(.er-pill-remove)) {
+  padding-right: 14px;
+}
+
+.er-pill:hover {
+  border-color: var(--er-text-muted);
+}
+
+.er-pill[data-active='true'] {
+  border-color: transparent;
+  background-color: var(--er-primary-soft);
+  color: var(--er-primary);
+}
+
+.er-pill[data-open='true'] {
+  border-color: var(--er-primary);
+}
+
+.er-pill-button {
+  display: inline-flex;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.er-pill-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.er-pill-chevron {
+  flex: none;
+  font-size: 10px;
+  opacity: 0.75;
+  transition: transform 0.15s ease;
+}
+
+.er-pill[data-open='true'] .er-pill-chevron {
+  transform: rotate(180deg);
+}
+
+.er-pill-remove {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0 4px 0 2px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.er-pill-remove:hover {
+  background-color: color-mix(in srgb, var(--er-primary) 16%, transparent);
+}
+
+/* ── окно пилюли ── */
+.er-filter-window {
+  display: flex;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100dvh - 200px);
+  flex-direction: column;
+}
+
+.er-filter-window[data-wide='true'] {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.er-filter-window-body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 14px 16px;
+}
+
+.er-filter-window-title {
+  color: var(--er-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.er-filter-window-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--er-border);
+}
+
+/* ── меню «+ Фильтр» ── */
+.er-filter-menu {
+  display: flex;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(520px, calc(100dvh - 180px));
+  flex-direction: column;
+}
+
+.er-filter-menu-search {
+  padding: 10px;
+  border-bottom: 1px solid var(--er-border);
+}
+
+.er-filter-menu-list {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 6px 8px;
+}
+
+.er-filter-menu-group {
+  padding: 10px 10px 2px;
+  color: var(--er-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.er-filter-menu-item {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--er-text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.er-filter-menu-item:hover {
+  background-color: var(--er-row-hover);
+}
+
+.er-filter-menu-item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--er-primary);
+}
+
+.er-filter-menu-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.er-filter-menu-text b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.er-filter-menu-text i {
+  overflow: hidden;
+  color: var(--er-text-muted);
+  font-size: 12px;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.er-filter-menu-text i[data-active='true'] {
+  color: var(--er-primary);
+  font-weight: 600;
+}
+
+.er-filter-menu-inrow {
+  flex: none;
+  color: var(--er-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.er-filter-menu-empty {
+  padding: 16px 10px;
+  color: var(--er-text-muted);
+  font-size: 14px;
+}
+
+/* Подсказка под полем окна фильтра: значение не применено (например, слишком короткий текст). */
+.er-filter-hint {
+  margin-top: -8px;
+  color: var(--er-warning, #ad6800);
+  font-size: 12px;
+}

@@ -15,10 +15,14 @@ import { ApiBody, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { minutes, Throttle } from '@nestjs/throttler';
 import {
   checkUniqueRequestSchema,
+  EMPLOYEE_EXPORT_LIMIT,
   employeeBaseSchema,
+  employeeExportQuerySchema,
   employeeSearchQuerySchema,
   type CheckUniqueRequest,
   type CheckUniqueResponse,
+  type EmployeeExportQuery,
+  type EmployeeExportResult,
   type EmployeeHistoryEntry,
   type EmployeeSaveResult,
   type EmployeeSearchQuery,
@@ -80,6 +84,26 @@ export class EmployeesController {
     @Req() req: Request,
   ): Promise<EmployeeSearchResult> {
     return this.employees.search(query, context(user, req));
+  }
+
+  // Объявлен раньше `GET :id`: иначе «export» разбирался бы как идентификатор анкеты.
+  @Get('export')
+  @RequirePermission('employees:read')
+  // Тяжелее поиска (до 5 000 строк за раз) — своя, более строгая частота.
+  @Throttle({ default: { limit: 20, ttl: minutes(1) } })
+  @ApiOperation({
+    summary: 'Выгрузка найденных анкет',
+    description:
+      `Те же параметры, что у поиска, без \`limit\` и \`cursor\`: всё найденное в порядке сортировки, ` +
+      `не больше ${EMPLOYEE_EXPORT_LIMIT} строк (\`truncated\` — найдено больше). ` +
+      'Одна запись EMPLOYEE_EXPORT в журнале аудита. Файл Excel собирает браузер.',
+  })
+  export(
+    @Query({ schema: employeeExportQuerySchema }) query: EmployeeExportQuery,
+    @CurrentUser() user: RequestUser,
+    @Req() req: Request,
+  ): Promise<EmployeeExportResult> {
+    return this.employees.export(query, context(user, req));
   }
 
   @Post()

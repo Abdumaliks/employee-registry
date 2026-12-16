@@ -1,0 +1,502 @@
+/*
+ * Единый вид таблицы — по образцу sarbon-frontend (SarbonTable.css, эталон — таблица «Рейсы» CRM):
+ * карточка с рамкой и тенью, шапка 40px светлая, строка 56px (40 в компактной), без зебры, сетка как в Excel,
+ * серая колонка «№», подвал «Показано 1–20 из N». Цвета — только токены `--er-*` из index.css.
+ *
+ * Шапка и сетка — с `!important`: их же пишет AntD (cssinjs). Страница своих правил для thead не добавляет.
+ */
+
+.er-table {
+  --st-row: 56px;
+  --st-th: 40px;
+  --st-pad: 10px;
+  /* `clip`, а не `hidden`: обрезает углы, но не делает карточку контейнером прокрутки — липкая шапка работает. */
+  overflow: clip;
+  border: 1px solid var(--er-border);
+  border-radius: 14px;
+  background-color: var(--er-surface);
+  box-shadow: var(--er-shadow-card);
+  color: var(--er-text);
+}
+
+.er-table[data-density='dense'] {
+  --st-row: 40px;
+}
+
+.er-table .ant-table {
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Обновление уже показанных данных: тело полупрозрачное, без скелетона и прыжков высоты. */
+.er-table[data-refreshing='true'] .ant-table-tbody {
+  opacity: 0.6;
+  transition: opacity 0.15s ease;
+}
+
+/* ── шапка: 40px, светлая, 12/600, обычный регистр, в одну строку ── */
+.er-table .ant-table-thead > tr > th {
+  position: relative;
+  height: var(--st-th);
+  padding: 0 var(--st-pad) !important;
+  border-bottom: 1px solid var(--er-border) !important;
+  background-color: var(--er-surface-muted) !important;
+  color: var(--er-text-subtle) !important;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.er-table .ant-table-thead .ant-table-column-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.er-table .ant-table-thead > tr > th.ant-table-column-has-sorters:hover {
+  background-color: var(--er-row-hover) !important;
+  color: var(--er-text) !important;
+}
+
+/* Разделитель между подписями AntD рисует псевдоэлементом; у единого вида его заменяет сетка. */
+.er-table .ant-table-thead > tr > th::before {
+  display: none;
+}
+
+/* Стрелки порядка приглушены, активная — основным цветом. */
+.er-table .ant-table-thead .ant-table-column-sorter-up,
+.er-table .ant-table-thead .ant-table-column-sorter-down {
+  color: var(--er-text-muted);
+}
+
+.er-table .ant-table-thead .ant-table-column-sorter-up.active,
+.er-table .ant-table-thead .ant-table-column-sorter-down.active {
+  color: var(--er-primary);
+}
+
+/* ── ручка ширины колонки: зона 9px на правой границе, подсветка основным цветом ── */
+.er-col-resize {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  z-index: 2;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.er-col-resize::after {
+  content: '';
+  position: absolute;
+  top: 18%;
+  bottom: 18%;
+  left: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background-color: transparent;
+  transition: background-color 0.15s ease;
+}
+
+.er-col-resize:hover::after,
+.er-col-resize:active::after {
+  background-color: var(--er-primary);
+}
+
+/* ── строки: 56px (40 в компактной), разделитель 1px, без зебры ── */
+.er-table .ant-table-tbody > tr > td {
+  height: var(--st-row);
+  padding: 8px var(--st-pad) !important;
+  border-bottom: 1px solid var(--er-border) !important;
+  color: var(--er-text);
+  font-size: 13px;
+  vertical-align: middle;
+}
+
+.er-table[data-density='dense'] .ant-table-tbody > tr > td {
+  padding-block: 5px !important;
+}
+
+/* Последняя строка: нижнюю линию даёт подвал. */
+.er-table .ant-table-tbody > tr:last-child > td {
+  border-bottom: 0 !important;
+}
+
+/* Служебная строка измерения колонок AntD (aria-hidden) высоты и рамок не имеет. */
+.er-table .ant-table-tbody > tr.ant-table-measure-row > td {
+  height: 0;
+  padding: 0 !important;
+  border-width: 0 !important;
+  line-height: 0;
+}
+
+/* Строка, которую открывали последней (после «Назад» видно, где остановился): фон и полоса слева.
+   Сплошной фон, а не прозрачный: закреплённые ячейки лежат поверх прокручиваемых и не должны просвечивать. */
+.er-table .ant-table-tbody > tr.er-row-last > td,
+.er-table .ant-table-tbody > tr.er-row-last:hover > td {
+  background: var(--er-row-active);
+}
+
+.er-table .ant-table-tbody > tr.er-row-last > td:first-child {
+  box-shadow: inset 3px 0 0 var(--er-primary);
+}
+
+.er-table .ant-table-tbody > tr:focus-visible > td {
+  box-shadow:
+    inset 0 2px 0 var(--er-primary),
+    inset 0 -2px 0 var(--er-primary);
+}
+
+.er-table .ant-table-tbody > tr:focus-visible {
+  outline: none;
+}
+
+/* ── сетка как в Excel: правая линия у каждой ячейки, кроме последней ── */
+.er-table .ant-table-thead > tr > th:not(:last-child),
+.er-table .ant-table-tbody > tr > td:not(:last-child) {
+  border-right: 1px solid var(--er-border) !important;
+}
+
+.er-table .ant-table-thead > tr > th:last-child,
+.er-table .ant-table-tbody > tr > td:last-child {
+  border-right: 0 !important;
+}
+
+/* Строка «нет данных» (пусто, загрузка, ошибка) — одна ячейка во всю ширину, без сетки. */
+.er-table .ant-table-tbody > tr.ant-table-placeholder > td {
+  height: auto;
+  border-right: 0 !important;
+  border-bottom: 0 !important;
+  background: var(--er-surface) !important;
+}
+
+/* ── «№»: серая колонка, видно, где начинается строка ── */
+.er-table .ant-table-tbody > tr > td.er-row-number {
+  background-color: var(--er-surface-muted);
+  color: var(--er-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.er-table .ant-table-tbody > tr.er-row-last > td.er-row-number {
+  background-color: var(--er-row-active);
+}
+
+/* ── содержимое ячеек ── */
+.er-cell-main {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.er-cell-sub {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--er-text-subtle);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Компактная плотность: подстроки под главным текстом скрыты. */
+.er-table[data-density='dense'] .er-cell-sub {
+  display: none;
+}
+
+.er-cell-empty {
+  color: var(--er-text-muted);
+}
+
+.er-cell-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.er-person {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.er-person-avatar {
+  display: inline-flex;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: var(--er-primary-soft);
+  color: var(--er-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.er-table[data-density='dense'] .er-person-avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+
+.er-person-text {
+  min-width: 0;
+}
+
+.er-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ── состояния: загрузка, пусто, ошибка (шапка остаётся) ── */
+.er-table-state {
+  display: flex;
+  min-height: 220px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 32px 16px;
+  color: var(--er-text-subtle);
+  text-align: center;
+}
+
+.er-table-state-icon {
+  margin-bottom: 6px;
+  color: var(--er-text-muted);
+  font-size: 48px;
+  line-height: 1;
+}
+
+.er-table-state-icon[data-tone='danger'] {
+  color: var(--er-danger);
+}
+
+.er-table-state-title {
+  color: var(--er-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.er-table-state-hint {
+  max-width: 420px;
+  font-size: 13px;
+}
+
+.er-table-state-action {
+  margin-top: 10px;
+}
+
+.er-table-skeleton {
+  display: flex;
+  flex-direction: column;
+}
+
+.er-table-skeleton-row {
+  display: flex;
+  height: var(--st-row);
+  align-items: center;
+  gap: 16px;
+  padding: 0 var(--st-pad);
+  border-bottom: 1px solid var(--er-border);
+}
+
+.er-table-skeleton-bar {
+  height: 10px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--er-surface-muted) 0%,
+    var(--er-border) 50%,
+    var(--er-surface-muted) 100%
+  );
+  background-size: 200% 100%;
+  animation: er-skeleton 1.4s ease-in-out infinite;
+}
+
+.er-table-skeleton-bar[data-pill] {
+  width: 72px;
+  height: 20px;
+  margin-left: auto;
+  border-radius: 999px;
+}
+
+@keyframes er-skeleton {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .er-table-skeleton-bar {
+    animation: none;
+  }
+}
+
+/* ── подвал: «Показано 1–20 из N», страницы, размер страницы ── */
+.er-table-foot {
+  display: flex;
+  min-height: 48px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--er-border);
+  background-color: var(--er-surface);
+  color: var(--er-text-subtle);
+  font-size: 12.5px;
+}
+
+.er-table-foot-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.er-table-pager {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.er-pg {
+  display: inline-flex;
+  min-width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--er-text);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.er-pg:hover:not(:disabled) {
+  background-color: var(--er-row-hover);
+}
+
+.er-pg[aria-current='page'] {
+  background-color: var(--er-primary);
+  color: #fff;
+}
+
+.er-pg:disabled {
+  color: var(--er-text-muted);
+  cursor: default;
+}
+
+.er-pg:focus-visible {
+  outline: 2px solid var(--er-primary);
+  outline-offset: 1px;
+}
+
+.er-pg-gap {
+  min-width: 24px;
+  color: var(--er-text-muted);
+  text-align: center;
+}
+
+.er-pg-of {
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.er-table-foot-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .er-table-foot {
+    justify-content: center;
+  }
+}
+
+.er-tool-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border-radius: 999px;
+  background-color: var(--er-primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.er-columns-menu {
+  display: flex;
+  width: 260px;
+  flex-direction: column;
+}
+
+.er-columns-menu-title {
+  padding: 4px 8px 6px;
+  color: var(--er-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.er-columns-menu-list {
+  display: flex;
+  max-height: min(50vh, 22rem);
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.er-columns-menu-list .ant-checkbox-wrapper {
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.er-columns-menu-list .ant-checkbox-wrapper:hover {
+  background-color: var(--er-row-hover);
+}
+
+.er-columns-menu-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  padding: 8px 4px 0;
+  border-top: 1px solid var(--er-border);
+}
+
+@media print {
+  .er-table {
+    box-shadow: none;
+  }
+  .er-col-resize,
+  .er-table-foot .er-table-pager,
+  .er-table-foot-size {
+    display: none !important;
+  }
+}

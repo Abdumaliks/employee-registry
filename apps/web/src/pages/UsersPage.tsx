@@ -1,23 +1,21 @@
-import { useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Alert,
   App,
   Button,
-  Card,
   Form,
   Input,
   Modal,
-  Dropdown,
+  Segmented,
   Select,
   Space,
-  Table,
+  Switch,
   Tag,
   Typography,
   type FormInstance,
   type MenuProps,
-  type TableProps,
 } from 'antd';
+import { KeyRound, MoreHorizontal, Pencil, Plus } from 'lucide-react';
 import {
   ORG_TIME_ZONE,
   PASSWORD_MIN_LENGTH,
@@ -31,8 +29,21 @@ import {
 } from '@employee-registry/shared';
 import { useAuth } from '../features/auth/auth-store.ts';
 import { api, ApiError } from '../shared/api/http.ts';
+import { EmptyValue, PersonCell, RowActionButton } from '../shared/ui/table/cells.tsx';
+import { col } from '../shared/ui/table/columns.ts';
+import { DataTable, TableFooter, type DataColumn } from '../shared/ui/table/DataTable.tsx';
+import { useClientPage, useTableLayout } from '../shared/ui/table/table-state.ts';
+import { TableExportModal, type ExportColumn } from '../shared/ui/table/TableExportModal.tsx';
+import { ExcelButton, TableTools } from '../shared/ui/table/TableTools.tsx';
+import { FilterBar, type FilterField } from '../shared/ui/filters/FilterBar.tsx';
+import { joinFilterValueLabels } from '../shared/ui/filters/filter-bar-rules.ts';
+import { PageTabs, PageToolbar, SearchField } from '../shared/ui/toolbar/PageToolbar.tsx';
+import { sheetDate } from '../shared/lib/xlsx.ts';
 import { useClientFunnels, type ClientColumn } from '../shared/ui/funnel/client-funnels.ts';
 import { withFunnel } from '../shared/ui/funnel/table-funnel.tsx';
+
+const ROLE_OPTIONS = ROLE_CODES.map((code) => ({ value: code, label: ROLE_TITLES[code] }));
+const PAGE_SIZES = [25, 50, 100];
 
 /** Метки состояния — те же, что в колонке «Состояние». */
 function stateLabels(u: UserListItem): string[] {
@@ -43,10 +54,13 @@ function stateLabels(u: UserListItem): string[] {
   ];
 }
 
-/** Колонки с воронкой: все пользователи загружены, отбор и порядок — в браузере. */
-const USER_COLUMNS: ClientColumn<UserListItem>[] = [
+/**
+ * Воронки в шапке, как в Excel: все пользователи загружены, отбор и порядок — в браузере.
+ * Ключи — ключи колонок таблицы (ФИО — колонка «Пользователь», `user`).
+ */
+const USER_FUNNEL_COLUMNS: ClientColumn<UserListItem>[] = [
+  { key: 'user', kind: 'text', values: (u) => [u.fullName], sortValue: (u) => u.fullName },
   { key: 'username', kind: 'text', values: (u) => [u.username], sortValue: (u) => u.username },
-  { key: 'fullName', kind: 'text', values: (u) => [u.fullName], sortValue: (u) => u.fullName },
   {
     key: 'role',
     kind: 'text',
@@ -68,12 +82,26 @@ const USER_COLUMNS: ClientColumn<UserListItem>[] = [
   },
 ];
 
-const ROLE_OPTIONS = ROLE_CODES.map((code) => ({ value: code, label: ROLE_TITLES[code] }));
+type UsersTab = 'all' | 'active' | 'blocked';
+const TABS: { value: UsersTab; label: string }[] = [
+  { value: 'all', label: 'Все' },
+  { value: 'active', label: 'Активные' },
+  { value: 'blocked', label: 'Заблокированные' },
+];
 
-function formatDateTime(value: string | null): string {
-  return value
-    ? new Date(value).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })
-    : '—';
+/** Состояние одной строкой — для Excel, где пилюль нет. */
+function stateText(u: UserListItem): string {
+  return [
+    u.isActive ? 'Активен' : 'Заблокирован',
+    u.lockedUntil ? `вход закрыт до ${formatDateTime(u.lockedUntil)}` : null,
+    u.mustChangePassword ? 'временный пароль' : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+function formatDateTime(value: string): string {
+  return new Date(value).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
 }
 
 /** Ошибки сервера по полям — под полями формы; остальное — общим сообщением. */
@@ -119,27 +147,59 @@ export function UsersPage() {
     );
   };
 
-  const funnels = useClientFunnels(users.data ?? [], USER_COLUMNS);
-  const columns: NonNullable<TableProps<UserListItem>['columns']> = [
+  const columns: DataColumn<UserListItem>[] = [
     {
+      ...col.person,
+      title: 'Пользователь',
+      key: 'user',
+      fixed: 'left',
+      hideable: false,
+      exportValue: (u) => u.fullName,
+      render: (_, u) => {
+        const [last, first] = u.fullName.split(/\s+/);
+        return (
+          <PersonCell
+            avatar={[last, first]}
+            name={u.fullName}
+            sub={
+              <>
+                {u.username}
+                {u.id === myId ? ' · это вы' : ''}
+              </>
+            }
+          />
+        );
+      },
+    },
+    {
+      ...col.code,
+      width: 150,
       title: 'Логин',
-      key: 'username',
       dataIndex: 'username',
-      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
+      key: 'username',
+      // Логин уже под ФИО; отдельной колонкой — для компактной плотности, где подстрок нет.
+      defaultHidden: true,
+      exportValue: (u) => u.username,
       render: (v: string) => <Typography.Text code>{v}</Typography.Text>,
     },
-    { title: 'ФИО', key: 'fullName', dataIndex: 'fullName' },
     {
+      ...col.text,
+      width: 160,
       title: 'Роль',
-      key: 'role',
       dataIndex: 'role',
+      key: 'role',
+      exportValue: (u) => ROLE_TITLES[u.role],
       render: (role: RoleCode) => ROLE_TITLES[role],
     },
     {
+      ...col.text,
+      width: 268,
+      ellipsis: false,
       title: 'Состояние',
       key: 'state',
+      exportValue: stateText,
       render: (_, u) => (
-        <Space size={4} wrap>
+        <Space size={4} wrap={false}>
           {u.isActive ? <Tag color="green">Активен</Tag> : <Tag color="red">Заблокирован</Tag>}
           {u.lockedUntil && (
             <Tag color="orange">Вход закрыт до {formatDateTime(u.lockedUntil)}</Tag>
@@ -149,27 +209,42 @@ export function UsersPage() {
       ),
     },
     {
+      ...col.datetime,
+      // Шире пресета: рядом с подписью — воронка колонки.
+      width: 172,
       title: 'Последний вход',
-      key: 'lastLoginAt',
       dataIndex: 'lastLoginAt',
-      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
-      render: formatDateTime,
+      key: 'lastLoginAt',
+      exportValue: (u) => sheetDate(u.lastLoginAt),
+      render: (v: string | null) =>
+        v ? (
+          <span className="er-cell-num">{formatDateTime(v)}</span>
+        ) : (
+          <EmptyValue text="не входил" />
+        ),
     },
-    { title: 'Сеансы', key: 'activeSessions', dataIndex: 'activeSessions', align: 'right' },
     {
+      ...col.num,
+      title: 'Сеансы',
+      dataIndex: 'activeSessions',
+      key: 'activeSessions',
+      exportValue: (u) => u.activeSessions,
+      render: (v: number) => <span className="er-cell-num">{v}</span>,
+    },
+    {
+      ...col.actions,
       title: 'Действия',
       key: 'actions',
+      hideable: false,
       render: (_, u) => {
         const isMe = u.id === myId;
         const more: MenuProps['items'] = [
-          { key: 'password', label: 'Новый временный пароль' },
           ...(u.lockedUntil ? [{ key: 'unlock', label: 'Снять блокировку входа' }] : []),
           u.isActive
             ? { key: 'block', label: 'Заблокировать', danger: true, disabled: isMe }
             : { key: 'activate', label: 'Разблокировать' },
         ];
         const onMore: MenuProps['onClick'] = ({ key }) => {
-          if (key === 'password') setDialog({ kind: 'password', user: u });
           if (key === 'unlock') quickUpdate(u, { unlock: true }, 'Вход разрешён');
           if (key === 'activate') quickUpdate(u, { isActive: true }, 'Пользователь разблокирован');
           if (key === 'block') {
@@ -185,58 +260,255 @@ export function UsersPage() {
           }
         };
         return (
-          <Space size={0}>
-            <Button type="link" onClick={() => setDialog({ kind: 'edit', user: u })}>
-              Изменить
-            </Button>
-            <Dropdown menu={{ items: more, onClick: onMore }} trigger={['click']}>
-              <Button type="link" aria-label={`Ещё действия: ${u.username}`}>
-                Ещё
-              </Button>
-            </Dropdown>
-          </Space>
+          <span className="er-row-actions">
+            <RowActionButton
+              title={`Изменить: ${u.username}`}
+              icon={<Pencil size={16} aria-hidden />}
+              onClick={() => setDialog({ kind: 'edit', user: u })}
+            />
+            <RowActionButton
+              title={`Новый временный пароль: ${u.username}`}
+              icon={<KeyRound size={16} aria-hidden />}
+              onClick={() => setDialog({ kind: 'password', user: u })}
+            />
+            <RowActionButton
+              title={`Ещё действия: ${u.username}`}
+              icon={<MoreHorizontal size={16} aria-hidden />}
+              menu={{ items: more, onClick: onMore }}
+            />
+          </span>
         );
       },
     },
   ];
+  const layout = useTableLayout('users', columns);
+
+  // Список пользователей короткий и приходит целиком: вкладки, поиск, фильтры и страницы — в браузере.
+  const [tab, setTab] = useState<UsersTab>('all');
+  const [search, setSearch] = useState('');
+  const [roles, setRoles] = useState<RoleCode[]>([]);
+  const [onlyTemporary, setOnlyTemporary] = useState(false);
+  const [onlyLocked, setOnlyLocked] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const query = useDeferredValue(search.trim().toLocaleLowerCase('ru-RU'));
+  const found = useMemo(
+    () =>
+      (users.data ?? []).filter(
+        (u) =>
+          (tab === 'all' || (tab === 'active') === u.isActive) &&
+          (roles.length === 0 || roles.includes(u.role)) &&
+          (!onlyTemporary || u.mustChangePassword) &&
+          (!onlyLocked || u.lockedUntil !== null) &&
+          (!query ||
+            u.username.toLocaleLowerCase('ru-RU').includes(query) ||
+            u.fullName.toLocaleLowerCase('ru-RU').includes(query)),
+      ),
+    [users.data, tab, roles, onlyTemporary, onlyLocked, query],
+  );
+  // Воронки колонок — поверх вкладки, поиска и «+ Фильтр»: на экране и в Excel — одно и то же.
+  const funnels = useClientFunnels(found, USER_FUNNEL_COLUMNS);
+  const shown = funnels.rows;
+  const paged = useClientPage(shown, PAGE_SIZES);
+  const funnelColumns = columns.map((c) => ({
+    ...c,
+    ...withFunnel(c, funnels.funnelFor(c.key)),
+    key: c.key,
+    title: c.title,
+  }));
+  const toFirstPage = () => paged.setPage(1);
+
+  const filterFields: FilterField[] = [
+    {
+      key: 'role',
+      label: 'Роль',
+      active: roles.length > 0,
+      valueLabel: joinFilterValueLabels(roles.map((r) => ROLE_TITLES[r])),
+      onClear: () => setRoles([]),
+      control: (
+        <Select<RoleCode[]>
+          mode="multiple"
+          autoFocus
+          value={roles}
+          onChange={(v) => {
+            setRoles(v);
+            toFirstPage();
+          }}
+          options={ROLE_OPTIONS}
+          placeholder="Любая роль"
+          allowClear
+          style={{ width: '100%' }}
+        />
+      ),
+    },
+    {
+      key: 'temporary',
+      label: 'Временный пароль',
+      hint: 'Ещё не сменили пароль после выдачи',
+      flag: true,
+      active: onlyTemporary,
+      onClear: () => setOnlyTemporary(false),
+      control: (
+        <Switch
+          size="small"
+          checked={onlyTemporary}
+          onChange={(v) => {
+            setOnlyTemporary(v);
+            toFirstPage();
+          }}
+        />
+      ),
+    },
+    {
+      key: 'locked',
+      label: 'Вход закрыт',
+      hint: 'После неудачных попыток входа',
+      flag: true,
+      active: onlyLocked,
+      onClear: () => setOnlyLocked(false),
+      control: (
+        <Switch
+          size="small"
+          checked={onlyLocked}
+          onChange={(v) => {
+            setOnlyLocked(v);
+            toFirstPage();
+          }}
+        />
+      ),
+    },
+  ];
+  const hasFilters = query !== '' || funnels.anyActive || filterFields.some((f) => f.active);
+  const resetFilters = () => {
+    setRoles([]);
+    setOnlyTemporary(false);
+    setOnlyLocked(false);
+    toFirstPage();
+  };
+  const exportColumns: ExportColumn<UserListItem>[] = columns.flatMap((c) =>
+    c.exportValue ? [{ key: c.key, title: c.title, value: c.exportValue }] : [],
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <Typography.Title level={3} style={{ margin: 0 }}>
-            Пользователи
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            Блокировка, смена роли и новый пароль сразу завершают все сеансы пользователя
-          </Typography.Text>
-        </div>
-        <Button type="primary" onClick={() => setDialog({ kind: 'create' })}>
-          + Новый пользователь
-        </Button>
-      </div>
-      {users.isError && <Alert type="error" showIcon title={users.error.message} />}
-      {funnels.anyActive && (
+      <div>
+        <Typography.Title level={3} style={{ margin: 0 }}>
+          Пользователи
+        </Typography.Title>
         <Typography.Text type="secondary">
-          Показано {funnels.rows.length} из {users.data?.length ?? 0} ·{' '}
-          <Typography.Link onClick={funnels.clearAll}>Сбросить фильтры колонок</Typography.Link>
+          Блокировка, смена роли и новый пароль сразу завершают все сеансы пользователя
         </Typography.Text>
-      )}
-      <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          className="xf-table"
-          rowKey="id"
-          columns={columns.map((c) => withFunnel(c, funnels.funnelFor(String(c.key))))}
-          dataSource={funnels.rows}
-          locale={{
-            emptyText: funnels.anyActive
-              ? 'Под фильтры колонок ничего не подходит'
-              : 'Нет пользователей',
-          }}
-          loading={users.isPending}
-          pagination={false}
+      </div>
+
+      <PageTabs
+        tabs={
+          <Segmented<UsersTab>
+            aria-label="Состояние пользователя"
+            value={tab}
+            onChange={(v) => {
+              setTab(v);
+              toFirstPage();
+            }}
+            options={TABS}
+          />
+        }
+      />
+
+      <PageToolbar
+        search={
+          <SearchField
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              toFirstPage();
+            }}
+            placeholder="Логин или ФИО"
+            label="Поиск пользователя"
+          />
+        }
+        filters={<FilterBar fields={filterFields} onReset={resetFilters} collapse />}
+        actions={
+          <>
+            <TableTools layout={layout} />
+            <ExcelButton
+              onClick={() => setExportOpen(true)}
+              disabled={shown.length === 0}
+              disabledReason="Нечего выгружать: список пуст"
+            />
+            <Button
+              type="primary"
+              icon={<Plus size={16} aria-hidden />}
+              onClick={() => setDialog({ kind: 'create' })}
+            >
+              Новый пользователь
+            </Button>
+          </>
+        }
+      />
+
+      <DataTable<UserListItem>
+        label="Пользователи"
+        layout={layout}
+        rowKey={(u) => u.id}
+        columns={funnelColumns}
+        dataSource={paged.rows}
+        loading={users.isPending}
+        refreshing={users.isFetching}
+        rowNumberOffset={(paged.page - 1) * paged.pageSize}
+        error={
+          users.isError
+            ? {
+                title: 'Не удалось загрузить пользователей',
+                hint: users.error.message,
+                onRetry: () => void users.refetch(),
+              }
+            : null
+        }
+        empty={
+          hasFilters
+            ? {
+                title: 'Ничего не найдено',
+                hint: 'Проверьте логин, ФИО или фильтры',
+                action: (
+                  <Button
+                    onClick={() => {
+                      setSearch('');
+                      resetFilters();
+                      funnels.clearAll();
+                    }}
+                  >
+                    Сбросить фильтры
+                  </Button>
+                ),
+              }
+            : { title: tab === 'blocked' ? 'Заблокированных нет' : 'Пользователей нет' }
+        }
+        footer={
+          <TableFooter
+            page={paged.page}
+            pageSize={paged.pageSize}
+            total={paged.total}
+            pageSizeOptions={PAGE_SIZES}
+            onPageSizeChange={paged.setPageSize}
+            navigation={{ kind: 'pages', onPage: paged.setPage }}
+          />
+        }
+      />
+
+      {exportOpen && (
+        <TableExportModal<UserListItem>
+          open
+          onClose={() => setExportOpen(false)}
+          tableId="users"
+          title="Выгрузка пользователей в Excel"
+          columns={exportColumns}
+          screenKeys={exportColumns.filter((c) => !layout.hidden.has(c.key)).map((c) => c.key)}
+          previewRows={shown}
+          rowCount={shown.length}
+          loadRows={() => Promise.resolve(shown)}
+          fileName="polzovateli"
+          sheetName="Пользователи"
         />
-      </Card>
+      )}
       {dialog?.kind === 'create' && <CreateUserDialog onClose={() => setDialog(null)} />}
       {dialog?.kind === 'edit' && (
         <EditUserDialog

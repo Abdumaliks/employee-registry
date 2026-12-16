@@ -39,6 +39,22 @@ createRoot(root).render(
           colorTextSecondary: '#595959',
           colorError: '#cf1322',
         },
+        components: {
+          // Единая таблица (shared/ui/table): те же значения, что токены --er-* в index.css.
+          Table: {
+            cellPaddingInline: 10,
+            headerBg: '#f8fafc',
+            headerColor: '#475569',
+            headerBorderRadius: 0,
+            headerSortActiveBg: '#f6f8fd',
+            headerSortHoverBg: '#f6f8fd',
+            bodySortBg: 'transparent',
+            rowHoverBg: '#f6f8fd',
+            rowSelectedBg: '#e6f4ff',
+            rowSelectedHoverBg: '#e6f4ff',
+            borderColor: '#e2e8f0',
+          },
+        },
       }}
     >
       <AntApp>

@@ -545,6 +545,19 @@ export const employeeSearchQuerySchema = z.strictObject({
 
 export type EmployeeSearchQuery = z.output<typeof employeeSearchQuerySchema>;
 
+/**
+ * Строк в одной выгрузке в Excel. Выгрузка — один запрос на сервере (`GET /employees/export`), а не
+ * обход страниц поиска: одна запись в журнале аудита и один расход ограничения частоты запросов.
+ */
+export const EMPLOYEE_EXPORT_LIMIT = 5000;
+
+/** Параметры выгрузки — те же, что у поиска, без страницы: выгружается всё найденное (до лимита). */
+export const employeeExportQuerySchema = employeeSearchQuerySchema.omit({
+  limit: true,
+  cursor: true,
+});
+export type EmployeeExportQuery = z.output<typeof employeeExportQuerySchema>;
+
 /** Нормализация точных значений перед поиском — так же, как при сохранении анкеты. */
 export function normalizeExactFilter(name: string, value: string): string {
   switch (name) {
@@ -588,4 +601,13 @@ export interface EmployeeSearchResult {
   nextCursor: string | null;
   /** Количество найденных: точное до SEARCH_COUNT_LIMIT, дальше — «более». */
   total: { value: number; exact: boolean };
+}
+
+export interface EmployeeExportResult {
+  /** Найденные анкеты в порядке сортировки, не больше EMPLOYEE_EXPORT_LIMIT. */
+  items: EmployeeListItem[];
+  /** Сколько найдено всего: точное до SEARCH_COUNT_LIMIT, дальше — «более». */
+  total: { value: number; exact: boolean };
+  /** Найдено больше лимита: в `items` только первые EMPLOYEE_EXPORT_LIMIT. */
+  truncated: boolean;
 }

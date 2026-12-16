@@ -1,0 +1,112 @@
+/* Вид «Карточки» списка анкет: сетка карточек в той же рамке, что таблица, подвал внизу. */
+
+.er-cards-panel {
+  overflow: clip;
+  border: 1px solid var(--er-border);
+  border-radius: 14px;
+  background-color: var(--er-surface);
+  box-shadow: var(--er-shadow-card);
+}
+
+.er-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 14px;
+  list-style: none;
+}
+
+.er-cards[data-refreshing='true'] {
+  opacity: 0.6;
+}
+
+.er-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--er-border);
+  border-radius: 12px;
+  background: var(--er-surface);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.er-card:hover {
+  border-color: var(--er-border-strong);
+  box-shadow: 0 4px 14px -6px rgba(16, 24, 40, 0.16);
+}
+
+.er-card[data-last='true'] {
+  border-color: var(--er-primary);
+  background: var(--er-row-active);
+}
+
+.er-card-skeleton {
+  height: 168px;
+  background: linear-gradient(
+    90deg,
+    var(--er-surface-muted) 0%,
+    var(--er-border) 50%,
+    var(--er-surface-muted) 100%
+  );
+  background-size: 200% 100%;
+  animation: er-skeleton 1.4s ease-in-out infinite;
+}
+
+.er-card-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.er-card-avatar.er-person-avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+}
+
+.er-card-title {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.er-card-title a {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.er-card-title span {
+  color: var(--er-text-subtle);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.er-card-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.er-card-facts dt {
+  color: var(--er-text-muted);
+}
+
+.er-card-facts dd {
+  overflow: hidden;
+  margin: 0;
+  color: var(--er-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

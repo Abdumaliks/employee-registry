@@ -41,10 +41,22 @@ export const FILTER_PARAM_NAMES: ReadonlySet<string> = new Set(FILTERS.flatMap(p
 
 export type FilterValues = Record<string, string>;
 
-/** Активные фильтры из строки запроса. */
-export function readFilters(params: URLSearchParams): FilterValues {
+/** Параметры фильтров по защищённым данным (оклад, ПИНФЛ, счёт…). */
+export const SENSITIVE_PARAM_NAMES: ReadonlySet<string> = new Set(
+  FILTERS.filter((f) => f.sensitive).flatMap(paramNames),
+);
+
+/**
+ * Активные фильтры из строки запроса. Без права на защищённые данные их фильтры отбрасываются:
+ * чужая ссылка с `?salaryMin=…` иначе давала наблюдателю 403 без пилюли и без «Сбросить».
+ */
+export function readFilters(params: URLSearchParams, allowSensitive = true): FilterValues {
   const values: FilterValues = {};
-  for (const [key, value] of params) if (FILTER_PARAM_NAMES.has(key) && value) values[key] = value;
+  for (const [key, value] of params) {
+    if (!FILTER_PARAM_NAMES.has(key) || !value) continue;
+    if (!allowSensitive && SENSITIVE_PARAM_NAMES.has(key)) continue;
+    values[key] = value;
+  }
   return values;
 }
 
