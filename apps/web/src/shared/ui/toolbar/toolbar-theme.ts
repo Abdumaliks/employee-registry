@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { ThemeConfig } from 'antd';
+import { COLOR_PRIMARY } from '../theme-tokens.ts';
 
 /** Высота всех элементов тулбара — 36px, как в CRM и sarbon-frontend (PAGE_TOOLBAR_CONTROL_HEIGHT_PX). */
 export const TOOLBAR_CONTROL_HEIGHT = 36;
@@ -25,7 +26,7 @@ export const TOOLBAR_THEME: ThemeConfig = {
       itemColor: '#475569',
       itemHoverColor: '#0f172a',
       itemSelectedBg: '#ffffff',
-      itemSelectedColor: '#1677ff',
+      itemSelectedColor: COLOR_PRIMARY,
     },
   },
 };

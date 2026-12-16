@@ -1,0 +1,132 @@
+/* Оболочка приложения: шапка, меню, область контента. Цвета — токены --er-* из index.css. */
+.er-app {
+  min-height: 100vh;
+}
+
+.er-app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 56px;
+  padding-inline: 24px;
+  line-height: 56px;
+  background: var(--er-surface);
+  border-bottom: 1px solid var(--er-border);
+}
+
+.er-app-header-start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.er-app-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: var(--er-text);
+}
+.er-app-brand:hover {
+  color: var(--er-text);
+}
+.er-app-brand-name {
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Кнопка пользователя: сжимается вместе с шапкой, длинное имя — с многоточием. */
+.er-app-user.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  height: 40px;
+  padding-inline: 8px;
+  flex: 0 1 auto;
+}
+.er-app-user-icon,
+.er-app-user-chevron {
+  flex: none;
+  color: var(--er-text-muted);
+}
+.er-app-user-text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.er-app-user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.er-app-user-role {
+  flex: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.er-app-user-role::before {
+  content: '·';
+  margin-inline-end: 6px;
+  font-weight: 400;
+  color: var(--er-text-muted);
+}
+
+.er-app-menu-button.ant-btn {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.er-app-sider.ant-layout-sider {
+  border-right: 1px solid var(--er-border);
+}
+/* Меню прилипает под шапкой: при длинной странице разделы остаются под рукой. */
+.er-app-sider .ant-layout-sider-children {
+  position: sticky;
+  top: 56px;
+  height: auto;
+}
+.er-app-menu.ant-menu {
+  padding-top: 8px;
+  border-inline-end: 0 !important;
+}
+
+.er-app-content.ant-layout-content {
+  min-width: 0;
+  padding: 24px 32px 48px;
+}
+
+@media (max-width: 991.98px) {
+  .er-app-content.ant-layout-content {
+    padding: 16px 16px 40px;
+  }
+  .er-app-header {
+    padding-inline: 8px 12px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  /* На телефоне место нужно имени пользователя: остаётся знак, роль — в подписи кнопки. */
+  .er-app-user-role {
+    display: none;
+  }
+  /* Название скрыто визуально, но остаётся именем ссылки для скринридера. */
+  .er-app-brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

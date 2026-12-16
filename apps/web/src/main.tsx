@@ -10,6 +10,11 @@ import './index.css';
 import { router } from './app/router.tsx';
 import { AuthProvider } from './features/auth/auth-context.tsx';
 import { ApiError } from './shared/api/http.ts';
+import {
+  COLOR_PRIMARY,
+  COLOR_TEXT_MUTED,
+  COLOR_TEXT_PLACEHOLDER,
+} from './shared/ui/theme-tokens.ts';
 
 dayjs.locale('ru');
 
@@ -33,13 +38,22 @@ createRoot(root).render(
       locale={ruRU}
       theme={{
         token: {
-          colorPrimary: '#1677ff',
+          colorPrimary: COLOR_PRIMARY,
+          // Ссылки — отдельный токен antd, по умолчанию прежний #1677ff (4.1:1 на белом).
+          colorLink: COLOR_PRIMARY,
           borderRadius: 8,
           fontFamily: "-apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
           colorTextSecondary: '#595959',
+          // Подсказки полей, Typography type="secondary", хлебные крошки, подзаголовки Result:
+          // значение antd по умолчанию (#8c8c8c) даёт 3.3:1 на сером фоне — ниже WCAG AA.
+          colorTextDescription: COLOR_TEXT_MUTED,
+          // Подсказка в пустом поле («Выберите», «ДД.ММ.ГГГГ»): по умолчанию #bfbfbf, 1.8:1.
+          colorTextPlaceholder: COLOR_TEXT_PLACEHOLDER,
           colorError: '#cf1322',
         },
         components: {
+          // Подписи «Поле:» в карточке анкеты: по умолчанию colorTextTertiary (#8c8c8c, 3.4:1).
+          Descriptions: { labelColor: COLOR_TEXT_MUTED },
           // Единая таблица (shared/ui/table): те же значения, что токены --er-* в index.css.
           Table: {
             cellPaddingInline: 10,

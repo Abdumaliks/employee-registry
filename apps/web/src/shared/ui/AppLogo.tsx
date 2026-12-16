@@ -1,3 +1,5 @@
+import { COLOR_PRIMARY } from './theme-tokens.ts';
+
 /** Знак приложения: карточка сотрудника. Векторный, без внешних файлов. */
 export function AppLogo({ size = 32 }: { size?: number }) {
   return (
@@ -7,7 +9,7 @@ export function AppLogo({ size = 32 }: { size?: number }) {
         width: size,
         height: size,
         borderRadius: size / 4,
-        background: '#1677ff',
+        background: COLOR_PRIMARY,
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',

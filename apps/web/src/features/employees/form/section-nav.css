@@ -1,0 +1,57 @@
+/* Навигация по разделам анкеты: колонка слева на широком экране, лента сверху — на узком. */
+.er-section-nav {
+  flex: 1 1 220px;
+  max-width: 260px;
+  position: sticky;
+  /* Под липкой шапкой приложения (56px). */
+  top: 72px;
+}
+.er-section-nav-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+
+/* Сводка ошибок: длинные пункты переносятся, а не растягивают страницу. */
+.ant-btn.er-error-link {
+  height: auto;
+  padding: 0;
+  white-space: normal;
+  text-align: start;
+}
+
+@media (max-width: 991.98px) {
+  /* Колонка из 10 пунктов (~400px) закрывала бы форму — превращается в ленту под шапкой. */
+  .er-section-nav {
+    flex: 1 1 100%;
+    /* Без этого ширина ленты = сумме пунктов, и она распирает страницу. */
+    min-width: 0;
+    max-width: 100%;
+    top: 56px;
+    z-index: 5;
+  }
+  .er-section-nav .ant-card-body {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .er-section-nav-item {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 991.98px) {
+  /* Над разделом и полем — шапка (56px) и лента разделов (~52px). */
+  [id^='section-'] {
+    scroll-margin-top: 124px !important;
+  }
+  [id^='field-'] {
+    scroll-margin-top: 140px;
+  }
+}

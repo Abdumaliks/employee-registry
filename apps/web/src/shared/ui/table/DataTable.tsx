@@ -189,7 +189,8 @@ export function DataTable<T extends object>({
         columns={antColumns}
         dataSource={showState ? [] : dataSource}
         pagination={false}
-        sticky
+        // Шапка таблицы прилипает под шапкой приложения (app-layout.css, 56px).
+        sticky={{ offsetHeader: 56 }}
         tableLayout="fixed"
         scroll={{ x: scrollX }}
         showSorterTooltip={false}

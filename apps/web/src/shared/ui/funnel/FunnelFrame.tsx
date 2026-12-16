@@ -1,9 +1,19 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
 /** Воронка в шапке: знак воронки, а когда отмечены значения — их число вместо него. */
-export function FunnelIcon({ active, count = 0 }: { active: boolean; count?: number }) {
+export function FunnelIcon({
+  active,
+  count = 0,
+  label,
+}: {
+  active: boolean;
+  count?: number;
+  /** Подпись колонки: из неё складывается имя кнопки-воронки для скринридера. */
+  label?: string;
+}) {
+  const name = `Фильтр${label ? ` «${label}»` : ''}${active ? (count > 0 ? `, выбрано ${count}` : ', включён') : ''}`;
   return (
-    <span data-testid="col-filter" style={{ display: 'inline-flex' }}>
+    <span data-testid="col-filter" role="img" aria-label={name} style={{ display: 'inline-flex' }}>
       {active && count > 0 ? (
         <span className="xf-count" aria-hidden>
           {count > 99 ? '99+' : count}

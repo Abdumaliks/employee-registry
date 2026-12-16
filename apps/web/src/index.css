@@ -9,7 +9,8 @@
   --er-text: #1f2328;
   --er-text-subtle: #475569;
   --er-text-muted: #5b6b80;
-  --er-primary: #1677ff;
+  --er-primary: #1668dc;
+  --er-primary-hover: #1554b8;
   --er-primary-soft: #e6f4ff;
   --er-row-hover: #f6f8fd;
   --er-row-active: #e9efff;
@@ -41,4 +42,47 @@ body {
   .ant-layout-content {
     padding: 0 !important;
   }
+}
+
+/* Теги-статусы: текст стандартных зелёного и оранжевого тегов antd (#389e0d, #d46b08) на их фоне
+   даёт 3.4:1. Темнее на шаг палитры — 5.4:1 и 5.1:1, цвет узнаётся тот же. */
+.ant-tag {
+  --ant-green-7: #237804;
+  --ant-orange-7: #ad4e00;
+}
+
+/* Заголовок страницы (PageTitle): <h1> в размере прежнего уровня 3. */
+h1.ant-typography.er-page-title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.35;
+}
+@media (max-width: 575.98px) {
+  h1.ant-typography.er-page-title {
+    font-size: 20px;
+  }
+}
+
+/* Служебные страницы 403/404/500 (ErrorPages.tsx). */
+.er-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+}
+.er-state-icon-neutral {
+  background: var(--er-primary-soft);
+  color: var(--er-primary);
+}
+.er-state-icon-danger {
+  background: #fff1f0;
+  color: var(--er-danger);
+}
+.er-state-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.35;
 }

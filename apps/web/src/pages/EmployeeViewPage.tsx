@@ -34,6 +34,9 @@ import { describePath, formatValue } from '../features/employees/field-labels.ts
 import { api, ApiError } from '../shared/api/http.ts';
 import { FullPageSpinner } from '../shared/ui/FullPageSpinner.tsx';
 import { NotFoundPage } from './ErrorPages.tsx';
+import { LinkButton } from '../shared/ui/LinkButton.tsx';
+import { PageTitle } from '../shared/ui/PageTitle.tsx';
+import './employee-view.css';
 
 const dash = (v: string | null | undefined): string => (v ? v : '—');
 
@@ -42,6 +45,7 @@ function SectionCard({ title, children }: { title: string; children: ReactNode }
     <Card
       title={<h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>}
       size="small"
+      className="er-view-section"
       styles={{ body: { paddingTop: 8 } }}
     >
       {children}
@@ -409,24 +413,14 @@ export function EmployeeViewPage() {
       />
 
       <Card>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 16,
-            flexWrap: 'wrap',
-            alignItems: 'center',
-          }}
-        >
-          <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-            <Avatar size={56} style={{ background: '#e6f4ff', color: '#0958d9', fontWeight: 600 }}>
+        <div className="er-view-head">
+          <div className="er-view-head-person">
+            <Avatar size={56} className="er-view-head-avatar" aria-hidden>
               {data.lastName[0]}
               {data.firstName[0]}
             </Avatar>
-            <div>
-              <Typography.Title level={3} style={{ margin: 0 }}>
-                {fullName}
-              </Typography.Title>
+            <div className="er-view-head-text">
+              <PageTitle>{fullName}</PageTitle>
               <Typography.Text type="secondary">
                 Таб. № {view.personnelNumber} · {lookup.get('positions', data.positionId)?.name} ·{' '}
                 {lookup.get('departments', data.departmentId)?.name}
@@ -443,9 +437,9 @@ export function EmployeeViewPage() {
           <Space className="no-print">
             <Button onClick={() => window.print()}>Печать</Button>
             {can('employees:write') && (
-              <Link to={`/employees/${id}/edit`}>
-                <Button type="primary">Изменить</Button>
-              </Link>
+              <LinkButton to={`/employees/${id}/edit`} type="primary">
+                Изменить
+              </LinkButton>
             )}
           </Space>
         </div>
@@ -465,12 +459,13 @@ export function EmployeeViewPage() {
 
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <div style={{ flex: '999 1 560px', minWidth: 0 }}>
-          <Tabs items={tabs} />
+          {/* Одна вкладка (у наблюдателя нет истории) — без панели вкладок. */}
+          {tabs.length > 1 ? <Tabs items={tabs} /> : tabs[0]?.children}
         </div>
         <Card
           size="small"
           title="Сведения об анкете"
-          style={{ flex: '1 1 280px', maxWidth: 340, marginTop: 54 }}
+          style={{ flex: '1 1 280px', maxWidth: 340, marginTop: tabs.length > 1 ? 54 : 0 }}
         >
           <Descriptions column={1} size="small">
             <Descriptions.Item label="Версия">{view.version}</Descriptions.Item>

@@ -18,11 +18,11 @@
 }
 .ant-table-wrapper .ant-table-filter-trigger.active {
   color: #fff;
-  background: var(--xf-primary, #1677ff);
+  background: var(--xf-primary, var(--er-primary));
 }
 .ant-table-wrapper .ant-table-filter-trigger.active:hover {
   color: #fff;
-  background: #4096ff;
+  background: var(--er-primary-hover);
 }
 .xf-count {
   font-size: 11px;
@@ -111,7 +111,7 @@
 }
 .xf-item.xf-on {
   background: #e6f4ff;
-  color: var(--xf-primary, #1677ff);
+  color: var(--xf-primary, var(--er-primary));
   font-weight: 600;
 }
 .xf-item.xf-has-sub {

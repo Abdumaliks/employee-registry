@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Card, Form, Input, Typography } from 'antd';
+import { Alert, Button, Card, Form, Input } from 'antd';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
@@ -10,6 +10,7 @@ import {
 } from '@employee-registry/shared';
 import { useAuth } from '../features/auth/auth-store.ts';
 import { ApiError } from '../shared/api/http.ts';
+import { AuthShell } from '../shared/ui/AuthShell.tsx';
 
 export function ChangePasswordPage() {
   const { state, changePassword, logout } = useAuth();
@@ -45,19 +46,8 @@ export function ChangePasswordPage() {
   });
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
-      }}
-    >
-      <Card style={{ width: '100%', maxWidth: 440 }}>
-        <Typography.Title level={4} style={{ marginTop: 0 }}>
-          Смена пароля
-        </Typography.Title>
+    <AuthShell title="Смена пароля" subtitle="Кадровая программа">
+      <Card>
         {forced && (
           <Alert
             type="info"
@@ -80,7 +70,12 @@ export function ChangePasswordPage() {
                 validateStatus={fieldState.error ? 'error' : ''}
                 help={fieldState.error?.message}
               >
-                <Input.Password {...field} id="currentPassword" autoComplete="current-password" />
+                <Input.Password
+                  {...field}
+                  id="currentPassword"
+                  autoComplete="current-password"
+                  size="large"
+                />
               </Form.Item>
             )}
           />
@@ -97,22 +92,38 @@ export function ChangePasswordPage() {
                   `Не короче ${PASSWORD_MIN_LENGTH} символов. Длинная фраза надёжнее сложного короткого пароля.`
                 }
               >
-                <Input.Password {...field} id="newPassword" autoComplete="new-password" />
+                <Input.Password
+                  {...field}
+                  id="newPassword"
+                  autoComplete="new-password"
+                  size="large"
+                />
               </Form.Item>
             )}
           />
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            {forced ? (
-              <Button onClick={() => void logout()}>Выйти</Button>
-            ) : (
-              <Button onClick={() => void navigate(-1)}>Отмена</Button>
-            )}
-            <Button type="primary" htmlType="submit" loading={formState.isSubmitting}>
+          {/* Как на входе: главное действие на всю ширину, второе — под ним. */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
+            <Button
+              type="primary"
+              htmlType="submit"
+              size="large"
+              block
+              loading={formState.isSubmitting}
+            >
               Сменить пароль
             </Button>
+            {forced ? (
+              <Button type="text" block onClick={() => void logout()}>
+                Выйти
+              </Button>
+            ) : (
+              <Button type="text" block onClick={() => void navigate(-1)}>
+                Отмена
+              </Button>
+            )}
           </div>
         </Form>
       </Card>
-    </main>
+    </AuthShell>
   );
 }
