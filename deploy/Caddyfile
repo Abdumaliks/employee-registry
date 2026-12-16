@@ -1,0 +1,11 @@
+# HTTPS для демо-стенда. Адрес сайта — переменная SITE_ADDRESS из .env на сервере,
+# например 203-0-113-10.sslip.io или kadry.example.uz.
+# Caddy сам получает и продлевает сертификат Let's Encrypt и перенаправляет HTTP на HTTPS.
+
+{$SITE_ADDRESS} {
+	# Браузер запоминает, что сайт открывается только по HTTPS.
+	header Strict-Transport-Security "max-age=31536000"
+
+	# Сжатие и заголовки безопасности уже добавляет nginx.
+	reverse_proxy web:8080
+}
