@@ -148,7 +148,9 @@ test.describe('Кадровик', () => {
     await expect(
       page.getByRole('heading', { name: `${run.lastName} Тимур Рустамович` }),
     ).toBeVisible();
-    await expect(page.getByText('12 000 000,00 сум')).toBeVisible();
+    // Оклад назван дважды — в шапке и в разделе «Работа»; сверяем по анкете.
+    const card = page.getByRole('tabpanel');
+    await expect(card.getByText('12 000 000,00 сум')).toBeVisible();
     const viewUrl = page.url();
 
     // ---------- Поиск ----------
@@ -164,7 +166,7 @@ test.describe('Кадровик', () => {
     await page.locator('#field-salary').fill('13500000');
     await page.getByRole('button', { name: 'Сохранить изменения' }).click();
     await expect(page).toHaveURL(viewUrl);
-    await expect(page.getByText('13 500 000,00 сум')).toBeVisible();
+    await expect(card.getByText('13 500 000,00 сум')).toBeVisible();
 
     // История изменений: было -> стало.
     await page.getByRole('tab', { name: 'История изменений' }).click();

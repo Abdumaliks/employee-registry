@@ -106,7 +106,7 @@ test('демо', async ({ page }) => {
   // ---------- Просмотр и изменение ----------
   await caption(page, 'Карточка анкеты по разделам');
   await click(page, page.locator('tbody a').first());
-  await page.getByText('Сведения об анкете').waitFor();
+  await page.getByRole('tablist', { name: 'Разделы карточки' }).waitFor();
   await pause(1500);
   await page.mouse.wheel(0, 500);
   await pause(1200);
@@ -121,7 +121,7 @@ test('демо', async ({ page }) => {
   await type(page, note, `Переведён в новый офис ${new Date().toLocaleDateString('ru-RU')}`);
   await pause(500);
   await click(page, page.getByRole('button', { name: 'Сохранить изменения' }));
-  await page.getByText('Сведения об анкете').waitFor();
+  await page.getByRole('tablist', { name: 'Разделы карточки' }).waitFor();
   await pause(900);
   await caption(page, 'История изменений: кто, когда, было → стало');
   await click(page, page.getByRole('tab', { name: 'История изменений' }));
@@ -169,7 +169,7 @@ test('демо', async ({ page }) => {
   await page.waitForURL(/login/);
   await login(page, 'viewer');
   await click(page, page.locator('tbody a').first());
-  await page.getByText('Сведения об анкете').waitFor();
+  await page.getByRole('tablist', { name: 'Разделы карточки' }).waitFor();
   await page.getByText('ПИНФЛ').first().scrollIntoViewIfNeeded();
   await pause(2600);
   await caption(page, '');
