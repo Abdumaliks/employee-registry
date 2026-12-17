@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, expiryText, plural, tenureText, yearsText } from './view-format.ts';
+import {
+  daysBetween,
+  expiryText,
+  plural,
+  shortName,
+  tenureText,
+  yearsText,
+} from './view-format.ts';
 
 describe('plural', () => {
   const forms = ['день', 'дня', 'дней'] as const;
@@ -65,5 +72,18 @@ describe('expiryText', () => {
     ['2026-12-16', 'истёк'],
   ])('до %s -> «%s»', (expiry, expected) => {
     expect(expiryText('2026-12-17', expiry)).toBe(expected);
+  });
+});
+
+describe('shortName', () => {
+  it('фамилия и инициалы', () => {
+    expect(shortName('Юсупов', 'Бахтиёр', 'Анварович')).toBe('Юсупов Б. А.');
+  });
+  it('без отчества — один инициал', () => {
+    expect(shortName('Юсупов', 'Бахтиёр', null)).toBe('Юсупов Б.');
+    expect(shortName('Юсупов', 'Бахтиёр', '  ')).toBe('Юсупов Б.');
+  });
+  it('инициалы — прописными', () => {
+    expect(shortName('Каримова', 'дилноза', 'рустамовна')).toBe('Каримова Д. Р.');
   });
 });

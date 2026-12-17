@@ -59,3 +59,14 @@ export function expiryText(today: LocalDate, expiryDate: LocalDate): string {
   if (days === 0) return 'истекает сегодня';
   return `через ${days} ${plural(days, DAYS)}`;
 }
+
+/** Инициал: «Бахтиёр» -> «Б.»; пусто, если имени нет. */
+function initial(name: string | null | undefined): string {
+  const first = name?.trim()[0];
+  return first ? `${first.toUpperCase()}.` : '';
+}
+
+/** Фамилия с инициалами: «Юсупов Б. А.»; без отчества — «Юсупов Б.». */
+export function shortName(lastName: string, firstName: string, middleName?: string | null): string {
+  return [lastName.trim(), initial(firstName), initial(middleName)].filter(Boolean).join(' ');
+}
