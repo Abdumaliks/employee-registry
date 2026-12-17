@@ -1,40 +1,379 @@
-/* Карточка анкеты: шапка с ФИО переносится блоками, а не посреди слова. */
-.er-view-head {
+/* Карточка сотрудника «Досье»: слева профиль с главным, справа анкета по разделам.
+   Цвета — токены --er-* из index.css. */
+.er-view {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* По ширине страницы, а не окна: рядом с меню место другое. */
+  container-type: inline-size;
+}
+.er-view-layout {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: 16px;
 }
-.er-view-head-person {
+/* Профиль — 288 px, анкета забирает остальное; когда вдвоём тесно, профиль встаёт сверху. */
+.er-view-aside {
+  flex: 1 1 288px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.er-view-main {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.er-view-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* Профиль остаётся на виду при прокрутке анкеты — только в две колонки и если помещается. */
+@media (min-height: 760px) {
+  @container (min-width: 864px) {
+    .er-view-aside {
+      position: sticky;
+      top: 72px;
+    }
+  }
+}
+.er-view-profile,
+.er-view-section {
+  background: var(--er-surface);
+  border: 1px solid var(--er-border);
+  border-radius: 12px;
+}
+
+/* ---------- Профиль ---------- */
+.er-view-profile {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.er-view-person {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.er-view-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--er-primary-soft);
+  color: #0958d9;
+  font-size: 22px;
+  font-weight: 600;
+}
+/* ФИО в узкой колонке: меньше заголовка страницы, перенос по словам. */
+.er-view-profile h1.ant-typography.er-page-title {
+  font-size: 20px;
+  line-height: 26px;
+  overflow-wrap: break-word;
+}
+.er-view-position {
+  margin: 6px 0 0;
+}
+.er-view-muted {
+  color: var(--er-text-muted);
+}
+p.er-view-muted {
+  margin: 0;
+}
+
+.er-view-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border: 1px solid #91caff;
+  border-radius: 999px;
+  background: var(--er-primary-soft);
+  color: #0958d9;
+  font-size: 13px;
+  font-weight: 500;
+}
+.er-view-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.er-view-status--active {
+  border-color: #b7eb8f;
+  background: #f6ffed;
+  color: #237804;
+}
+.er-view-status--dismissed {
+  border-color: #d9d9d9;
+  background: #f5f5f5;
+  color: var(--er-text-subtle);
+}
+
+.er-view-facts {
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--er-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.er-view-facts dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--er-text-muted);
+}
+.er-view-facts dt svg {
+  flex: none;
+}
+.er-view-facts dd {
+  margin: 0;
+  padding-left: 26px;
+  overflow-wrap: anywhere;
+}
+
+.er-view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.er-view-actions .ant-btn {
+  flex: 1 1 100px;
+}
+.er-view-meta {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--er-text-muted);
+}
+
+/* ---------- Вкладки «Анкета / История изменений» ---------- */
+.er-view-tabs {
+  align-self: flex-start;
+  display: inline-flex;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 10px;
+  background: #e5e9f0;
+}
+.er-view-tab {
+  height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--er-text-subtle);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.er-view-tab:hover {
+  color: var(--er-text);
+}
+.er-view-tab[aria-selected='true'] {
+  background: var(--er-surface);
+  color: var(--er-text);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
+}
+.er-view-tab:focus-visible {
+  outline: 2px solid var(--er-primary);
+  outline-offset: 1px;
+}
+
+/* ---------- Предупреждение: одна строка, рядом — переход к полю ---------- */
+.er-view-warning {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  min-width: 0;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border: 1px solid #ffe58f;
+  border-radius: 10px;
+  background: #fffbe6;
+  color: #613400;
 }
-.er-view-head-text {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-.er-view-head .er-page-title {
-  overflow-wrap: normal;
-  word-break: normal;
-}
-.ant-avatar.er-view-head-avatar {
+.er-view-warning svg {
   flex: none;
-  background: var(--er-primary-soft);
-  color: #0958d9;
+  color: #ad6800;
+}
+.er-view-warning-text {
+  flex: 1 1 240px;
+  font-weight: 500;
+}
+.er-view-warning .ant-btn {
+  height: auto;
+  padding: 0;
+  font-weight: 500;
+}
+
+/* ---------- Разделы анкеты ---------- */
+.er-view-section {
+  padding: 20px 24px;
+  /* Переход «К документу» не прячет раздел под шапкой. */
+  scroll-margin-top: 72px;
+}
+.er-view-section > h2 {
+  margin: 0 0 16px;
+  font-size: 16px;
+  line-height: 24px;
   font-weight: 600;
 }
-/* Заголовки разделов не обрезаются многоточием: на телефоне они переносятся. */
-.er-view-section .ant-card-head-title {
-  white-space: normal;
-  overflow: visible;
+/* Поле: подпись над значением; колонок столько, сколько помещается. */
+.er-view-fields {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px 24px;
+}
+.er-view-fields--contacts {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.er-view-field {
+  min-width: 0;
+}
+.er-view-field--wide {
+  grid-column: 1 / -1;
+}
+.er-view-field dt {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--er-text-muted);
+}
+.er-view-field dd {
+  margin: 2px 0 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.er-view-note {
+  white-space: pre-wrap;
+}
+/* Пометка у значения: «через 35 дней». */
+.er-view-chip {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #fff1b8;
+  color: #613400;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.er-view-edu {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.er-view-edu li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.er-view-edu-year {
+  flex: none;
+  width: 48px;
+  font-weight: 600;
+}
+.er-view-edu-text {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.er-view-languages {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--er-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.er-view-languages-label {
+  margin-right: 4px;
+  font-size: 12px;
+  color: var(--er-text-muted);
+}
+.er-view-language {
+  padding: 2px 10px;
+  border: 1px solid var(--er-border);
+  border-radius: 6px;
+  background: var(--er-surface-muted);
+}
+
+.er-view-history-changes {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* Профиль встал над анкетой: главное — в несколько колонок, а не длинным столбцом. */
+@container (max-width: 863.98px) {
+  .er-view-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px 16px;
+  }
+  .er-view-actions .ant-btn {
+    flex: 1 1 140px;
+    max-width: 200px;
+  }
 }
 
 @media (max-width: 575.98px) {
-  .ant-avatar.er-view-head-avatar {
+  .er-view-profile,
+  .er-view-section {
+    padding: 16px;
+  }
+}
+
+/* Печать: профиль сверху, анкета под ним, разделы не рвутся между страницами. */
+@media print {
+  .er-view-layout {
+    display: block;
+  }
+  .er-view-aside {
+    position: static;
+    margin-bottom: 12px;
+  }
+  /* Профиль на бумаге — компактной шапкой: ФИО в строку, главное — в несколько колонок. */
+  .er-view-profile {
+    padding: 16px 24px;
+    gap: 12px;
+  }
+  .er-view-person {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+  .er-view-avatar {
     display: none;
+  }
+  .er-view-facts {
+    padding-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 12px 16px;
+  }
+  .er-view-section {
+    break-inside: avoid;
   }
 }

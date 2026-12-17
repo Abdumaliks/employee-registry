@@ -1,19 +1,16 @@
-import {
-  Alert,
-  Avatar,
-  Breadcrumb,
-  Button,
-  Card,
-  Descriptions,
-  Empty,
-  Space,
-  Tabs,
-  Tag,
-  Timeline,
-  Typography,
-} from 'antd';
+import { Alert, Breadcrumb, Button, Empty, Timeline, Typography } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import {
+  CalendarDays,
+  Hash,
+  Mail,
+  Pencil,
+  Phone,
+  Printer,
+  TriangleAlert,
+  UserRound,
+} from 'lucide-react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import {
   employeeWarnings,
@@ -27,10 +24,12 @@ import {
   type EmployeeData,
   type EmployeeHistoryEntry,
   type EmployeeView,
+  type RuleIssue,
 } from '@employee-registry/shared';
 import { useAuth } from '../features/auth/auth-store.ts';
 import { useDictionaries } from '../features/dictionaries/use-dictionaries.ts';
 import { describePath, formatValue } from '../features/employees/field-labels.ts';
+import { expiryText, tenureText, yearsText } from '../features/employees/view-format.ts';
 import { api, ApiError } from '../shared/api/http.ts';
 import { FullPageSpinner } from '../shared/ui/FullPageSpinner.tsx';
 import { NotFoundPage } from './ErrorPages.tsx';
@@ -39,18 +38,33 @@ import { PageTitle } from '../shared/ui/PageTitle.tsx';
 import './employee-view.css';
 
 const dash = (v: string | null | undefined): string => (v ? v : '—');
+const dateTime = (iso: string): string =>
+  new Date(iso).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' });
 
-function SectionCard({ title, children }: { title: string; children: ReactNode }) {
+/** Раздел «Документ»: к нему ведёт переход из предупреждения. */
+const DOCUMENT_SECTION_ID = 'er-view-document';
+
+function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <Card
-      title={<h2 style={{ margin: 0, fontSize: 16 }}>{title}</h2>}
-      size="small"
-      className="er-view-section"
-      styles={{ body: { paddingTop: 8 } }}
-    >
+    <section id={id} className="er-view-section">
+      <h2>{title}</h2>
       {children}
-    </Card>
+    </section>
   );
+}
+
+/** Поле анкеты: подпись над значением. `wide` — на всю ширину раздела (адреса, примечание). */
+function Field({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={wide ? 'er-view-field er-view-field--wide' : 'er-view-field'}>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+function PhoneLink({ phone }: { phone: string }) {
+  return <a href={`tel:${phone}`}>{formatUzPhone(phone)}</a>;
 }
 
 function addressText(a: AddressData | null, lookup: DictionaryLookup): string {
@@ -69,219 +83,208 @@ function addressText(a: AddressData | null, lookup: DictionaryLookup): string {
     .join(', ');
 }
 
-/** Анкета по разделам — те же разделы, что в форме. */
+/** Анкета по разделам: сначала работа — за ней в карточку приходят чаще всего. */
 function EmployeeDetails({
   data,
   lookup,
-  managerName,
+  masked,
+  warnings,
 }: {
   data: EmployeeView['data'];
   lookup: DictionaryLookup;
-  managerName: string | null;
+  masked: boolean;
+  warnings: RuleIssue[];
 }) {
   const name = (dict: Parameters<DictionaryLookup['get']>[0], id: number | null) =>
     id === null ? '—' : (lookup.get(dict, id)?.name ?? '—');
-  const age = fullYearsBetween(data.birthDate, todayIn());
+  const today = todayIn();
   const contractType = lookup.get('contractTypes', data.contractTypeId);
-  const columns = { xs: 1, md: 2 } as const;
+  const documentExpiring = warnings.some((w) => w.path.join('.') === 'document.expiryDate');
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <SectionCard title="Личные данные">
-        <Descriptions column={columns}>
-          <Descriptions.Item label="Дата рождения">
-            {formatDateRu(data.birthDate)} ({age}{' '}
-            {age % 10 === 1 && age % 100 !== 11
-              ? 'год'
-              : age % 10 >= 2 && age % 10 <= 4 && (age % 100 < 12 || age % 100 > 14)
-                ? 'года'
-                : 'лет'}
-            )
-          </Descriptions.Item>
-          <Descriptions.Item label="Пол">{name('genders', data.genderId)}</Descriptions.Item>
-          <Descriptions.Item label="Гражданство">
-            {name('countries', data.citizenshipId)}
-          </Descriptions.Item>
-          <Descriptions.Item label="Страна и место рождения">
-            {name('countries', data.birthCountryId)}, {data.birthPlace}
-          </Descriptions.Item>
-          <Descriptions.Item label="Семейное положение">
-            {name('maritalStatuses', data.maritalStatusId)}
-          </Descriptions.Item>
-          <Descriptions.Item label="Количество детей">{data.childrenCount}</Descriptions.Item>
-        </Descriptions>
-      </SectionCard>
+    <>
+      {masked && (
+        <Alert
+          type="info"
+          showIcon
+          title="Часть персональных данных скрыта"
+          description="Для вашей роли ПИНФЛ, ИНН, номер документа и расчётный счёт показаны частично, оклад не показывается. Скрытые значения не передаются в браузер."
+        />
+      )}
+      {warnings.map((w) => (
+        <div key={w.rule + w.path.join('.')} className="er-view-warning" role="alert">
+          <TriangleAlert size={18} aria-hidden />
+          <span className="er-view-warning-text">{w.message}</span>
+          {w.path[0] === 'document' && (
+            <Button
+              type="link"
+              className="no-print"
+              onClick={() =>
+                document
+                  .getElementById(DOCUMENT_SECTION_ID)
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+            >
+              К документу
+            </Button>
+          )}
+        </div>
+      ))}
 
-      <SectionCard title="Документ">
-        <Descriptions column={columns}>
-          <Descriptions.Item label="ПИНФЛ">{data.pinfl}</Descriptions.Item>
-          <Descriptions.Item label="ИНН">{dash(data.inn)}</Descriptions.Item>
-          <Descriptions.Item label="Документ">
+      <Section title="Работа">
+        <dl className="er-view-fields">
+          <Field label="Подразделение">{name('departments', data.departmentId)}</Field>
+          <Field label="Должность">{name('positions', data.positionId)}</Field>
+          <Field label="Дата приёма">{formatDateRu(data.hireDate)}</Field>
+          <Field label="Договор">
+            № {data.contractNumber} от {formatDateRu(data.contractDate)}
+          </Field>
+          <Field label="Вид договора">
+            {contractType?.name ?? '—'}
+            {data.contractEndDate ? `, до ${formatDateRu(data.contractEndDate)}` : ''}
+          </Field>
+          <Field label="Оклад">
+            {data.salary === null ? 'скрыт' : `${formatMoneyRu(data.salary)} сум`}
+          </Field>
+          <Field label="Занятость и ставка">
+            {name('employmentTypes', data.employmentTypeId)}, {name('workRates', data.workRateId)}
+          </Field>
+          <Field label="График работы">{name('workSchedules', data.workScheduleId)}</Field>
+          <Field label="Испытательный срок">
+            {data.probationMonths ? `${data.probationMonths} мес.` : 'нет'}
+          </Field>
+          {data.dismissalDate && (
+            <Field label="Увольнение">
+              {formatDateRu(data.dismissalDate)}, {name('dismissalReasons', data.dismissalReasonId)}
+            </Field>
+          )}
+        </dl>
+      </Section>
+
+      <Section title="Личные данные">
+        <dl className="er-view-fields">
+          <Field label="Дата рождения">
+            {formatDateRu(data.birthDate)} · {yearsText(fullYearsBetween(data.birthDate, today))}
+          </Field>
+          <Field label="Пол">{name('genders', data.genderId)}</Field>
+          <Field label="Гражданство">{name('countries', data.citizenshipId)}</Field>
+          <Field label="Место рождения">
+            {name('countries', data.birthCountryId)}, {data.birthPlace}
+          </Field>
+          <Field label="Семейное положение">{name('maritalStatuses', data.maritalStatusId)}</Field>
+          <Field label="Количество детей">{data.childrenCount}</Field>
+        </dl>
+      </Section>
+
+      <Section id={DOCUMENT_SECTION_ID} title="Документ">
+        <dl className="er-view-fields">
+          <Field label="Документ">
             {name('documentTypes', data.document.typeId)}, {data.document.series}{' '}
             {data.document.number}
-          </Descriptions.Item>
-          <Descriptions.Item label="Выдан">
-            {formatDateRu(data.document.issueDate)}, {data.document.issuedBy}
-          </Descriptions.Item>
-          <Descriptions.Item label="Срок действия">
+          </Field>
+          <Field label="Дата выдачи">{formatDateRu(data.document.issueDate)}</Field>
+          <Field label="Кем выдан">{data.document.issuedBy}</Field>
+          <Field label="Срок действия">
             до {formatDateRu(data.document.expiryDate)}
-          </Descriptions.Item>
-        </Descriptions>
-      </SectionCard>
+            {documentExpiring && (
+              <span className="er-view-chip">{expiryText(today, data.document.expiryDate)}</span>
+            )}
+          </Field>
+          <Field label="ПИНФЛ">{data.pinfl}</Field>
+          <Field label="ИНН">{dash(data.inn)}</Field>
+        </dl>
+      </Section>
 
-      <SectionCard title="Контакты и адреса">
-        <Descriptions column={columns}>
-          <Descriptions.Item label="Мобильный телефон">
-            {formatUzPhone(data.mobilePhone)}
-          </Descriptions.Item>
-          <Descriptions.Item label="Дополнительный телефон">
-            {data.extraPhone ? formatUzPhone(data.extraPhone) : '—'}
-          </Descriptions.Item>
-          <Descriptions.Item label="Личная электронная почта">
-            {dash(data.personalEmail)}
-          </Descriptions.Item>
-          <Descriptions.Item label="Рабочая электронная почта">
-            {dash(data.workEmail)}
-          </Descriptions.Item>
-          <Descriptions.Item label="Адрес регистрации" span={2}>
-            {addressText(data.registrationAddress, lookup)}
-          </Descriptions.Item>
-          <Descriptions.Item label="Фактический адрес" span={2}>
-            {data.actualSameAsRegistration
-              ? 'Совпадает с адресом регистрации'
-              : addressText(data.actualAddress, lookup)}
-          </Descriptions.Item>
-        </Descriptions>
-      </SectionCard>
-
-      <SectionCard title="Трудоустройство">
-        <Descriptions column={columns}>
-          <Descriptions.Item label="Подразделение">
-            {name('departments', data.departmentId)}
-          </Descriptions.Item>
-          <Descriptions.Item label="Должность">
-            {name('positions', data.positionId)}
-          </Descriptions.Item>
-          <Descriptions.Item label="Договор">
-            {data.contractNumber} от {formatDateRu(data.contractDate)},{' '}
-            {contractType?.name.toLowerCase() ?? ''}
-            {data.contractEndDate ? `, до ${formatDateRu(data.contractEndDate)}` : ''}
-          </Descriptions.Item>
-          <Descriptions.Item label="Дата приёма">{formatDateRu(data.hireDate)}</Descriptions.Item>
-          <Descriptions.Item label="Оклад">
-            {data.salary === null ? 'скрыт' : `${formatMoneyRu(data.salary)} сум`}
-          </Descriptions.Item>
-          <Descriptions.Item label="Вид занятости, ставка">
-            {name('employmentTypes', data.employmentTypeId)}, {name('workRates', data.workRateId)}
-          </Descriptions.Item>
-          <Descriptions.Item label="График работы">
-            {name('workSchedules', data.workScheduleId)}
-          </Descriptions.Item>
-          <Descriptions.Item label="Испытательный срок">
-            {data.probationMonths ? `${data.probationMonths} мес.` : 'нет'}
-          </Descriptions.Item>
-          <Descriptions.Item label="Руководитель">
-            {data.managerId ? (
-              <Link to={`/employees/${data.managerId}`}>{managerName ?? 'Открыть анкету'}</Link>
+      <Section title="Контакты и адреса">
+        <dl className="er-view-fields">
+          <Field label="Мобильный телефон">
+            <PhoneLink phone={data.mobilePhone} />
+          </Field>
+          <Field label="Дополнительный телефон">
+            {data.extraPhone ? <PhoneLink phone={data.extraPhone} /> : '—'}
+          </Field>
+          <Field label="Личная электронная почта">
+            {data.personalEmail ? (
+              <a href={`mailto:${data.personalEmail}`}>{data.personalEmail}</a>
             ) : (
               '—'
             )}
-          </Descriptions.Item>
-          {data.dismissalDate && (
-            <Descriptions.Item label="Увольнение">
-              {formatDateRu(data.dismissalDate)}, {name('dismissalReasons', data.dismissalReasonId)}
-            </Descriptions.Item>
-          )}
-        </Descriptions>
-      </SectionCard>
+          </Field>
+          <Field label="Рабочая электронная почта">
+            {data.workEmail ? <a href={`mailto:${data.workEmail}`}>{data.workEmail}</a> : '—'}
+          </Field>
+          <Field label="Адрес регистрации" wide>
+            {addressText(data.registrationAddress, lookup)}
+          </Field>
+          <Field label="Фактический адрес" wide>
+            {data.actualSameAsRegistration
+              ? 'Совпадает с адресом регистрации'
+              : addressText(data.actualAddress, lookup)}
+          </Field>
+        </dl>
+      </Section>
 
-      <SectionCard title="Образование">
-        {data.education.map((ed, i) => (
-          <Descriptions key={i} column={columns} style={{ marginTop: i ? 12 : 0 }}>
-            <Descriptions.Item label="Уровень">
-              {name('educationLevels', ed.levelId)}
-            </Descriptions.Item>
-            <Descriptions.Item label="Учебное заведение">{ed.institution}</Descriptions.Item>
-            <Descriptions.Item label="Специальность">{dash(ed.specialty)}</Descriptions.Item>
-            <Descriptions.Item label="Год окончания, диплом">
-              {ed.graduationYear}
-              {ed.diplomaNumber ? `, № ${ed.diplomaNumber}` : ''}
-            </Descriptions.Item>
-          </Descriptions>
-        ))}
-      </SectionCard>
-
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-          gap: 16,
-        }}
-      >
-        <SectionCard title="Языки">
-          {data.languages.length === 0 ? (
-            <Typography.Text type="secondary">Не указаны</Typography.Text>
-          ) : (
-            <Space wrap>
-              {data.languages.map((l) => (
-                <Tag key={l.languageId}>
-                  {name('languages', l.languageId)} — {name('languageLevels', l.levelId)}
-                </Tag>
-              ))}
-            </Space>
-          )}
-        </SectionCard>
-        <SectionCard title="Воинский учёт">
-          <Descriptions column={1}>
-            <Descriptions.Item label="Отношение">
-              {name('militaryStatuses', data.military.statusId)}
-            </Descriptions.Item>
-            {data.military.rankId !== null && (
-              <Descriptions.Item label="Звание">
-                {name('militaryRanks', data.military.rankId)}
-              </Descriptions.Item>
-            )}
-            {data.military.ticketNumber && (
-              <Descriptions.Item label="Военный билет">
-                {data.military.ticketNumber}
-              </Descriptions.Item>
-            )}
-          </Descriptions>
-        </SectionCard>
-      </div>
-
-      <SectionCard title="Контактные лица на экстренный случай">
-        <Descriptions column={1}>
-          {data.emergencyContacts.map((c, i) => (
-            <Descriptions.Item key={i} label={name('relationTypes', c.relationTypeId)}>
-              {c.fullName}, {formatUzPhone(c.phone)}
-            </Descriptions.Item>
+      <Section title="Образование и языки">
+        <ul className="er-view-edu">
+          {data.education.map((ed, i) => (
+            <li key={i}>
+              <span className="er-view-edu-year">{ed.graduationYear}</span>
+              <div className="er-view-edu-text">
+                <div>
+                  {name('educationLevels', ed.levelId)}
+                  {ed.specialty ? ` · ${ed.specialty}` : ''}
+                </div>
+                <div className="er-view-muted">
+                  {ed.institution}
+                  {ed.diplomaNumber ? ` · диплом № ${ed.diplomaNumber}` : ''}
+                </div>
+              </div>
+            </li>
           ))}
-        </Descriptions>
-      </SectionCard>
+        </ul>
+        <div className="er-view-languages">
+          <span className="er-view-languages-label">Языки</span>
+          {data.languages.length === 0 ? (
+            <span className="er-view-muted">не указаны</span>
+          ) : (
+            data.languages.map((l) => (
+              <span key={l.languageId} className="er-view-language">
+                {name('languages', l.languageId)} — {name('languageLevels', l.levelId)}
+              </span>
+            ))
+          )}
+        </div>
+      </Section>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-          gap: 16,
-        }}
-      >
-        <SectionCard title="Банковские реквизиты">
-          <Descriptions column={1}>
-            <Descriptions.Item label="Банк">{name('banks', data.bank.bankId)}</Descriptions.Item>
-            <Descriptions.Item label="Расчётный счёт">
-              {dash(data.bank.accountNumber)}
-            </Descriptions.Item>
-          </Descriptions>
-        </SectionCard>
-        <SectionCard title="Примечание">
-          <Typography.Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
-            {dash(data.note)}
-          </Typography.Paragraph>
-        </SectionCard>
-      </div>
-    </div>
+      <Section title="Контактные лица на экстренный случай">
+        <dl className="er-view-fields er-view-fields--contacts">
+          {data.emergencyContacts.map((c, i) => (
+            <Field key={i} label={name('relationTypes', c.relationTypeId)}>
+              {c.fullName}
+              <br />
+              <PhoneLink phone={c.phone} />
+            </Field>
+          ))}
+        </dl>
+      </Section>
+
+      <Section title="Дополнительно">
+        <dl className="er-view-fields">
+          <Field label="Воинский учёт">{name('militaryStatuses', data.military.statusId)}</Field>
+          {data.military.rankId !== null && (
+            <Field label="Воинское звание">{name('militaryRanks', data.military.rankId)}</Field>
+          )}
+          {data.military.ticketNumber && (
+            <Field label="Военный билет">{data.military.ticketNumber}</Field>
+          )}
+          <Field label="Банк">{name('banks', data.bank.bankId)}</Field>
+          <Field label="Расчётный счёт">{dash(data.bank.accountNumber)}</Field>
+          <Field label="Примечание" wide>
+            <span className="er-view-note">{dash(data.note)}</span>
+          </Field>
+        </dl>
+      </Section>
+    </>
   );
 }
 
@@ -298,27 +301,24 @@ function EmployeeHistory({ id, lookup }: { id: string; lookup: DictionaryLookup 
   if (!history.data?.length) return <Empty description="Изменений нет" />;
 
   return (
-    <Card>
+    <section className="er-view-section">
       <Timeline
         items={history.data.map((entry) => {
           const changes = Object.entries(entry.changes);
-          const when = new Date(entry.occurredAt).toLocaleString('ru-RU', {
-            dateStyle: 'short',
-            timeStyle: 'short',
-          });
           const who = entry.user?.fullName ?? 'Система';
           return {
             color: entry.action === 'EMPLOYEE_CREATE' ? 'green' : 'blue',
             content: (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <span>
-                  <Typography.Text type="secondary">{when}</Typography.Text> · <b>{who}</b>{' '}
+                  <Typography.Text type="secondary">{dateTime(entry.occurredAt)}</Typography.Text> ·{' '}
+                  <b>{who}</b>{' '}
                   {entry.action === 'EMPLOYEE_CREATE'
                     ? 'создал анкету'
                     : `изменил анкету (полей: ${changes.length})`}
                 </span>
                 {entry.action === 'EMPLOYEE_UPDATE' && (
-                  <ul style={{ margin: 0, paddingLeft: 18 }}>
+                  <ul className="er-view-history-changes">
                     {changes.slice(0, 30).map(([path, { from, to }]) => (
                       <li key={path}>
                         {describePath(path).label}:{' '}
@@ -336,7 +336,53 @@ function EmployeeHistory({ id, lookup }: { id: string; lookup: DictionaryLookup 
           };
         })}
       />
-    </Card>
+    </section>
+  );
+}
+
+type ViewTab = 'card' | 'history';
+const VIEW_TABS: { key: ViewTab; label: string }[] = [
+  { key: 'card', label: 'Анкета' },
+  { key: 'history', label: 'История изменений' },
+];
+const tabId = (key: ViewTab) => `er-view-tab-${key}`;
+const panelId = (key: ViewTab) => `er-view-panel-${key}`;
+
+/** Переключатель «Анкета / История изменений»: вкладки со стрелками ← →, как положено tablist. */
+function ViewTabs({ value, onChange }: { value: ViewTab; onChange: (tab: ViewTab) => void }) {
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const index = VIEW_TABS.findIndex((t) => t.key === value);
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    const next = VIEW_TABS[(index + step + VIEW_TABS.length) % VIEW_TABS.length];
+    if (!next) return;
+    e.preventDefault();
+    onChange(next.key);
+    document.getElementById(tabId(next.key))?.focus();
+  };
+  return (
+    <div
+      role="tablist"
+      aria-label="Разделы карточки"
+      className="er-view-tabs no-print"
+      onKeyDown={onKeyDown}
+    >
+      {VIEW_TABS.map((t) => (
+        <button
+          key={t.key}
+          type="button"
+          role="tab"
+          id={tabId(t.key)}
+          aria-selected={t.key === value}
+          aria-controls={panelId(t.key)}
+          tabIndex={t.key === value ? 0 : -1}
+          className="er-view-tab"
+          onClick={() => onChange(t.key)}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -344,6 +390,7 @@ export function EmployeeViewPage() {
   const { id = '' } = useParams();
   const { can } = useAuth();
   const { lookup } = useDictionaries();
+  const [tab, setTab] = useState<ViewTab>('card');
   const employee = useQuery({
     queryKey: ['employee', id],
     queryFn: ({ signal }) => api.get<EmployeeView>(`/employees/${id}`, { signal }),
@@ -378,116 +425,153 @@ export function EmployeeViewPage() {
   // Предупреждения (истекающий документ и т. п.) — тем же кодом, что на сервере; для полных данных.
   const salary = data.salary;
   const full: EmployeeData | null = view.masked || salary === null ? null : { ...data, salary };
-  const warnings = full ? employeeWarnings(full, { today: todayIn(), dictionaries: lookup }) : [];
-
-  const tabs = [
-    {
-      key: 'card',
-      label: 'Анкета',
-      children: <EmployeeDetails data={data} lookup={lookup} managerName={managerName} />,
-    },
-    ...(can('employees:history')
-      ? [
-          {
-            key: 'history',
-            label: 'История изменений',
-            children: <EmployeeHistory id={id} lookup={lookup} />,
-          },
-        ]
-      : []),
-  ];
+  const today = todayIn();
+  const warnings = full ? employeeWarnings(full, { today, dictionaries: lookup }) : [];
+  const tenure = tenureText(data.hireDate, data.dismissalDate ?? today);
+  const hasHistory = can('employees:history');
+  // Наблюдателю история недоступна: вкладка одна, переключатель не нужен.
+  const activeTab: ViewTab = hasHistory ? tab : 'card';
 
   return (
-    <div
-      style={{
-        maxWidth: 1280,
-        margin: '0 auto',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 16,
-      }}
-    >
+    <div className="er-view">
       <Breadcrumb
         className="no-print"
         items={[{ title: <Link to="/employees">Анкеты сотрудников</Link> }, { title: fullName }]}
       />
 
-      <Card>
-        <div className="er-view-head">
-          <div className="er-view-head-person">
-            <Avatar size={56} className="er-view-head-avatar" aria-hidden>
-              {data.lastName[0]}
-              {data.firstName[0]}
-            </Avatar>
-            <div className="er-view-head-text">
-              <PageTitle>{fullName}</PageTitle>
-              <Typography.Text type="secondary">
-                Таб. № {view.personnelNumber} · {lookup.get('positions', data.positionId)?.name} ·{' '}
-                {lookup.get('departments', data.departmentId)?.name}
-              </Typography.Text>
+      <div className="er-view-layout">
+        <aside className="er-view-aside" aria-label="Кратко о сотруднике">
+          <div className="er-view-profile">
+            <div className="er-view-person">
+              <div className="er-view-avatar" aria-hidden>
+                {data.lastName[0]}
+                {data.firstName[0]}
+              </div>
+              <div>
+                <PageTitle>{fullName}</PageTitle>
+                <p className="er-view-position">{lookup.get('positions', data.positionId)?.name}</p>
+                <p className="er-view-muted">
+                  {lookup.get('departments', data.departmentId)?.name}
+                </p>
+              </div>
+              {status && (
+                <span
+                  className={`er-view-status${
+                    status.isDismissed
+                      ? ' er-view-status--dismissed'
+                      : status.code === 'ACTIVE'
+                        ? ' er-view-status--active'
+                        : ''
+                  }`}
+                >
+                  {status.name}
+                </span>
+              )}
             </div>
-            {status && (
-              <Tag
-                color={status.isDismissed ? 'default' : status.code === 'ACTIVE' ? 'green' : 'blue'}
-              >
-                {status.name}
-              </Tag>
+
+            <dl className="er-view-facts">
+              <div>
+                <dt>
+                  <Hash size={16} aria-hidden />
+                  Табельный номер
+                </dt>
+                <dd>{view.personnelNumber}</dd>
+              </div>
+              <div>
+                <dt>
+                  <Phone size={16} aria-hidden />
+                  Мобильный телефон
+                </dt>
+                <dd>
+                  <PhoneLink phone={data.mobilePhone} />
+                </dd>
+              </div>
+              {data.workEmail && (
+                <div>
+                  <dt>
+                    <Mail size={16} aria-hidden />
+                    Рабочая почта
+                  </dt>
+                  <dd>
+                    <a href={`mailto:${data.workEmail}`}>{data.workEmail}</a>
+                  </dd>
+                </div>
+              )}
+              {data.managerId && (
+                <div>
+                  <dt>
+                    <UserRound size={16} aria-hidden />
+                    Руководитель
+                  </dt>
+                  <dd>
+                    <Link to={`/employees/${data.managerId}`}>
+                      {managerName ?? 'Открыть анкету'}
+                    </Link>
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>
+                  <CalendarDays size={16} aria-hidden />
+                  {data.dismissalDate ? 'Период работы' : 'В компании'}
+                </dt>
+                <dd>
+                  {data.dismissalDate
+                    ? `${formatDateRu(data.hireDate)} — ${formatDateRu(data.dismissalDate)}${tenure && ` · ${tenure}`}`
+                    : `${tenure && `${tenure} · `}с ${formatDateRu(data.hireDate)}`}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="er-view-actions no-print">
+              {can('employees:write') && (
+                <LinkButton
+                  to={`/employees/${id}/edit`}
+                  type="primary"
+                  icon={<Pencil size={16} aria-hidden />}
+                >
+                  Изменить
+                </LinkButton>
+              )}
+              <Button icon={<Printer size={16} aria-hidden />} onClick={() => window.print()}>
+                Печать
+              </Button>
+            </div>
+          </div>
+
+          <p className="er-view-meta">
+            Версия {view.version} · изменена {dateTime(view.updatedAt)}
+            {view.updatedBy ? `, ${view.updatedBy.fullName}` : ''}
+            <br />
+            Создана {dateTime(view.createdAt)}
+            {view.createdBy ? `, ${view.createdBy.fullName}` : ''}
+            <br />
+            <span className="no-print">Просмотр анкеты записывается в журнал аудита.</span>
+          </p>
+        </aside>
+
+        <div className="er-view-main">
+          {hasHistory && <ViewTabs value={activeTab} onChange={setTab} />}
+          <div
+            className="er-view-panel"
+            {...(hasHistory && {
+              role: 'tabpanel',
+              id: panelId(activeTab),
+              'aria-labelledby': tabId(activeTab),
+            })}
+          >
+            {activeTab === 'card' ? (
+              <EmployeeDetails
+                data={data}
+                lookup={lookup}
+                masked={view.masked}
+                warnings={warnings}
+              />
+            ) : (
+              <EmployeeHistory id={id} lookup={lookup} />
             )}
           </div>
-          <Space className="no-print">
-            <Button onClick={() => window.print()}>Печать</Button>
-            {can('employees:write') && (
-              <LinkButton to={`/employees/${id}/edit`} type="primary">
-                Изменить
-              </LinkButton>
-            )}
-          </Space>
         </div>
-      </Card>
-
-      {view.masked && (
-        <Alert
-          type="info"
-          showIcon
-          title="Часть персональных данных скрыта"
-          description="Для вашей роли ПИНФЛ, ИНН, номер документа и расчётный счёт показаны частично, оклад не показывается. Скрытые значения не передаются в браузер."
-        />
-      )}
-      {warnings.map((w) => (
-        <Alert key={w.rule + w.path.join('.')} type="warning" showIcon title={w.message} />
-      ))}
-
-      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-        <div style={{ flex: '999 1 560px', minWidth: 0 }}>
-          {/* Одна вкладка (у наблюдателя нет истории) — без панели вкладок. */}
-          {tabs.length > 1 ? <Tabs items={tabs} /> : tabs[0]?.children}
-        </div>
-        <Card
-          size="small"
-          title="Сведения об анкете"
-          style={{ flex: '1 1 280px', maxWidth: 340, marginTop: tabs.length > 1 ? 54 : 0 }}
-        >
-          <Descriptions column={1} size="small">
-            <Descriptions.Item label="Версия">{view.version}</Descriptions.Item>
-            <Descriptions.Item label="Создана">
-              {new Date(view.createdAt).toLocaleString('ru-RU', {
-                dateStyle: 'short',
-                timeStyle: 'short',
-              })}
-              {view.createdBy ? `, ${view.createdBy.fullName}` : ''}
-            </Descriptions.Item>
-            <Descriptions.Item label="Изменена">
-              {new Date(view.updatedAt).toLocaleString('ru-RU', {
-                dateStyle: 'short',
-                timeStyle: 'short',
-              })}
-              {view.updatedBy ? `, ${view.updatedBy.fullName}` : ''}
-            </Descriptions.Item>
-          </Descriptions>
-          <Typography.Paragraph type="secondary" style={{ fontSize: 12, margin: '8px 0 0' }}>
-            Просмотр анкеты записывается в журнал аудита.
-          </Typography.Paragraph>
-        </Card>
       </div>
     </div>
   );
